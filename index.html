@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Paddle Pals Pickleball Matchup Maker</title>
+    <meta
+      name="description"
+      content="Paddle Pals: fair pickleball matchups randomized by skill level and gender."
+    />
+    <meta name="theme-color" content="#1d7a55" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Paddle Pals" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <div class="brand">
+          <span class="ball" aria-hidden="true"></span>
+          <div>
+            <h1>Paddle Pals</h1>
+            <p>Pickleball Matchup Maker</p>
+          </div>
+        </div>
+        <button class="install-btn" id="install-btn" type="button" hidden>Install</button>
+      </header>
+
+      <main class="app-main">
+        <section class="view is-active" id="view-players" aria-labelledby="players-title">
+          <div class="view-head">
+            <h2 id="players-title">Players <span class="count" id="player-count">0</span></h2>
+            <div class="head-actions">
+              <button class="text-btn" id="example-btn" type="button">Example</button>
+              <button class="text-btn danger" id="clear-btn" type="button" disabled>Clear</button>
+            </div>
+          </div>
+
+          <form id="add-form" class="card add-form" autocomplete="off">
+            <label class="field">
+              <span>Name</span>
+              <input
+                id="player-name"
+                type="text"
+                placeholder="Player name"
+                maxlength="40"
+                enterkeyhint="done"
+                autocapitalize="words"
+                autocomplete="off"
+              />
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>Skill</span>
+                <select id="player-skill"></select>
+              </label>
+              <label class="field">
+                <span>Gender</span>
+                <select id="player-gender">
+                  <option value="F">Woman</option>
+                  <option value="M">Man</option>
+                  <option value="X">Other</option>
+                </select>
+              </label>
+            </div>
+            <button class="btn primary" type="submit">Add player</button>
+          </form>
+
+          <details class="bulk card">
+            <summary>Paste a list</summary>
+            <p class="hint">One per line: <code>Name, skill, gender</code> (M / F / X).</p>
+            <textarea
+              id="bulk-input"
+              rows="5"
+              placeholder="Maya, 3.5, F&#10;Diego, 4.0, M&#10;Sam, 2.5, X"
+            ></textarea>
+            <button class="btn ghost" id="bulk-btn" type="button">Add list</button>
+          </details>
+
+          <p class="status" id="players-status" hidden></p>
+
+          <ul class="player-list" id="player-list"></ul>
+          <p class="empty" id="player-empty">
+            No players yet. Add your first player above, or load the example roster.
+          </p>
+
+          <p class="ios-tip" id="ios-tip" hidden>
+            <span>Install: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</span>
+            <button class="text-btn" id="ios-dismiss" type="button">Got it</button>
+          </p>
+        </section>
+
+        <section class="view" id="view-setup" aria-labelledby="setup-title">
+          <div class="view-head">
+            <h2 id="setup-title">Match setup</h2>
+          </div>
+
+          <div class="card">
+            <span class="field-label">Format</span>
+            <div class="segmented" role="radiogroup" aria-label="Format">
+              <label><input type="radio" name="format" value="doubles" checked /><span>Doubles</span></label>
+              <label><input type="radio" name="format" value="singles" /><span>Singles</span></label>
+            </div>
+
+            <label class="field">
+              <span>Gender rule</span>
+              <select id="gender-rule">
+                <option value="any">No restriction</option>
+                <option value="mixed" selected>Mixed doubles (M + F per team)</option>
+                <option value="same">Same-gender teams</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Rounds</span>
+              <input
+                id="rounds-count"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="10"
+                step="1"
+                value="3"
+              />
+            </label>
+
+            <p class="hint" id="setup-hint">One court at a time.</p>
+            <p class="error" id="setup-error" hidden></p>
+
+            <button class="btn primary" id="generate-btn" type="button">Generate matchups</button>
+          </div>
+
+          <div class="summary-card" id="setup-summary" hidden></div>
+        </section>
+
+        <section class="view" id="view-results" aria-labelledby="results-title">
+          <div class="view-head">
+            <h2 id="results-title">Matchups</h2>
+            <button class="text-btn" id="reroll-btn" type="button" hidden>New matchups</button>
+          </div>
+
+          <div class="empty-state" id="results-empty">
+            <span class="empty-ball" aria-hidden="true"></span>
+            <p>No matchups yet.</p>
+            <p class="hint">Add players, pick your courts, then generate.</p>
+            <button class="btn ghost" id="go-setup-btn" type="button">Go to setup</button>
+          </div>
+
+          <div id="results-body"></div>
+
+          <div class="card quick-add" id="results-add" hidden>
+            <span class="field-label">Add a player</span>
+            <div class="quick-add-row">
+              <input
+                id="quick-name"
+                type="text"
+                placeholder="Player name"
+                maxlength="40"
+                enterkeyhint="done"
+                autocapitalize="words"
+                autocomplete="off"
+              />
+              <select id="quick-skill" aria-label="Skill"></select>
+              <select id="quick-gender" aria-label="Gender">
+                <option value="F">Woman</option>
+                <option value="M">Man</option>
+                <option value="X">Other</option>
+              </select>
+              <button class="btn ghost" id="quick-add-btn" type="button">Add</button>
+            </div>
+            <p class="hint" id="quick-status" hidden></p>
+          </div>
+        </section>
+      </main>
+
+      <nav class="tabbar" aria-label="App sections">
+        <button class="tab is-active" type="button" data-view="players" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16 19v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V19" />
+            <circle cx="9" cy="7" r="3.5" />
+            <path d="M18 8.2a3.5 3.5 0 0 1 0 6.6M22 19v-1.5a4 4 0 0 0-3-3.87" />
+          </svg>
+          Players
+        </button>
+        <button class="tab" type="button" data-view="setup">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M3 12h18M12 4v16" />
+          </svg>
+          Setup
+        </button>
+        <button class="tab" type="button" data-view="results">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h7l3 3h6M4 17h5l3-3h8" />
+            <path d="M17 4l3 3-3 3M17 14l3 3-3 3" />
+          </svg>
+          Matchups
+        </button>
+      </nav>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

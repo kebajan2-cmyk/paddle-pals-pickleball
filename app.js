@@ -1,0 +1,705 @@
+import { generateRounds, matchGap, teamTotal } from './randomizer.js';
+
+const STORAGE_KEY = 'pickleball-randomizer-players-v1';
+const TIP_KEY = 'pickleball-ios-tip';
+const SKILLS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+const GENDER_LABEL = { M: 'Man', F: 'Woman', X: 'Other' };
+
+const els = {
+  addForm: document.getElementById('add-form'),
+  name: document.getElementById('player-name'),
+  skill: document.getElementById('player-skill'),
+  gender: document.getElementById('player-gender'),
+  list: document.getElementById('player-list'),
+  count: document.getElementById('player-count'),
+  empty: document.getElementById('player-empty'),
+  clearBtn: document.getElementById('clear-btn'),
+  exampleBtn: document.getElementById('example-btn'),
+  bulkInput: document.getElementById('bulk-input'),
+  bulkBtn: document.getElementById('bulk-btn'),
+  status: document.getElementById('players-status'),
+  genderRule: document.getElementById('gender-rule'),
+  rounds: document.getElementById('rounds-count'),
+  hint: document.getElementById('setup-hint'),
+  error: document.getElementById('setup-error'),
+  generateBtn: document.getElementById('generate-btn'),
+  summary: document.getElementById('setup-summary'),
+  resultsBody: document.getElementById('results-body'),
+  resultsEmpty: document.getElementById('results-empty'),
+  rerollBtn: document.getElementById('reroll-btn'),
+  goSetupBtn: document.getElementById('go-setup-btn'),
+  resultsAdd: document.getElementById('results-add'),
+  quickName: document.getElementById('quick-name'),
+  quickSkill: document.getElementById('quick-skill'),
+  quickGender: document.getElementById('quick-gender'),
+  quickAddBtn: document.getElementById('quick-add-btn'),
+  quickStatus: document.getElementById('quick-status'),
+  installBtn: document.getElementById('install-btn'),
+  iosTip: document.getElementById('ios-tip'),
+  iosDismiss: document.getElementById('ios-dismiss'),
+  tabs: [...document.querySelectorAll('.tab')],
+  views: [...document.querySelectorAll('.view')],
+};
+
+const EXAMPLE_PLAYERS = [
+  ['Maya', 3.5, 'F'],
+  ['Diego', 4, 'M'],
+  ['Priya', 3, 'F'],
+  ['Tom', 2.5, 'M'],
+  ['Alex', 4.5, 'X'],
+  ['Nina', 2, 'F'],
+  ['Chris', 3, 'M'],
+  ['Lena', 4, 'F'],
+  ['Jordan', 3.5, 'M'],
+  ['Sofia', 2.5, 'F'],
+  ['Marcus', 3, 'M'],
+  ['Hana', 3, 'F'],
+];
+
+let players = loadPlayers();
+let lastRun = null;
+let lastOptions = null;
+/* Who played the last game, so the next generation can rest them. */
+let sessionHistory = null;
+
+/* ---------- storage ---------- */
+
+function loadPlayers() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((p) => p && typeof p.name === 'string' && Number.isFinite(p.skill))
+      .map((p) => ({
+        id: typeof p.id === 'string' ? p.id : newId(),
+        name: p.name.slice(0, 40),
+        skill: clamp(Math.round(Number(p.skill) * 2) / 2, 1, 5),
+        gender: ['M', 'F', 'X'].includes(p.gender) ? p.gender : 'X',
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function savePlayers() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(players));
+  } catch {
+    // Storage can be unavailable (private mode, restricted origin) — the app still works.
+  }
+}
+
+/* ---------- helpers ---------- */
+
+function newId() {
+  return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function formatSkill(skill) {
+  return Number.isInteger(skill) ? `${skill}.0` : String(skill);
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function showView(name) {
+  for (const view of els.views) {
+    view.classList.toggle('is-active', view.id === `view-${name}`);
+  }
+  for (const tab of els.tabs) {
+    const active = tab.dataset.view === name;
+    tab.classList.toggle('is-active', active);
+    if (active) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+}
+
+function setStatus(message, tone = 'info') {
+  if (!message) {
+    els.status.hidden = true;
+    els.status.textContent = '';
+    return;
+  }
+  els.status.hidden = false;
+  els.status.textContent = message;
+  els.status.style.background = tone === 'warn' ? '#fdf6e3' : '';
+  els.status.style.color = tone === 'warn' ? '#7d6110' : '';
+}
+
+/* ---------- player list ---------- */
+
+function renderPlayers() {
+  els.count.textContent = String(players.length);
+  els.clearBtn.disabled = players.length === 0;
+  els.empty.hidden = players.length > 0;
+  els.list.innerHTML = '';
+
+  for (const player of players) {
+    const li = document.createElement('li');
+    li.className = 'player';
+    li.innerHTML = `
+      <span class="avatar g-${player.gender}" aria-hidden="true">${escapeHtml(player.name.slice(0, 1).toUpperCase())}</span>
+      <span class="player-name">${escapeHtml(player.name)}</span>
+      <span class="tag skill">${formatSkill(player.skill)}</span>
+      <span class="tag g-${player.gender}">${player.gender}</span>
+      <button class="remove" type="button" title="Remove" aria-label="Remove ${escapeHtml(player.name)}">&times;</button>
+    `;
+    li.querySelector('.remove').addEventListener('click', () => {
+      players = players.filter((p) => p.id !== player.id);
+      savePlayers();
+      renderPlayers();
+    });
+    els.list.append(li);
+  }
+
+  renderSetupSummary();
+  updateCourtsHint();
+}
+
+function renderSetupSummary() {
+  if (!players.length) {
+    els.summary.hidden = true;
+    els.summary.innerHTML = '';
+    return;
+  }
+  const counts = { F: 0, M: 0, X: 0 };
+  for (const p of players) counts[p.gender] += 1;
+  const parts = [];
+  if (counts.F) parts.push(`${counts.F} women`);
+  if (counts.M) parts.push(`${counts.M} men`);
+  if (counts.X) parts.push(`${counts.X} other`);
+  els.summary.hidden = false;
+  els.summary.innerHTML = `${players.length} players ready<span class="muted">${parts.join(' · ')}</span>`;
+}
+
+function updateCourtsHint() {
+  const format = document.querySelector('input[name="format"]:checked').value;
+  const perCourt = format === 'singles' ? 2 : 4;
+  const noun = format === 'singles' ? 'Singles' : 'Doubles';
+
+  if (players.length < perCourt) {
+    els.hint.textContent = `${noun} needs ${perCourt} players per court — add ${perCourt - players.length} more.`;
+    return;
+  }
+  els.hint.textContent = `${noun} uses ${perCourt} players on the one court. Extra players rest and rotate in each round.`;
+}
+
+/* ---------- adding players ---------- */
+
+function normaliseGender(value) {
+  const v = String(value || '').trim().toLowerCase();
+  if (['m', 'man', 'male', 'boy', '1'].includes(v)) return 'M';
+  if (['f', 'w', 'woman', 'female', 'girl', '2'].includes(v)) return 'F';
+  if (['x', 'o', 'other', 'nb', 'nonbinary', 'non-binary', '3'].includes(v)) return 'X';
+  return null;
+}
+
+function normaliseSkill(value, fallback = 3) {
+  const num = parseFloat(String(value).replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(num)) return fallback;
+  return clamp(Math.round(num * 2) / 2, 1, 5);
+}
+
+function addPlayer(name, skill, gender) {
+  players.push({
+    id: newId(),
+    name: String(name).trim().slice(0, 40),
+    skill: normaliseSkill(skill),
+    gender: normaliseGender(gender) || 'X',
+  });
+}
+
+function parseBulk(text) {
+  const added = [];
+  const skipped = [];
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    let parts = line.split(/\s*[,;\t|]\s*/).filter(Boolean);
+    if (parts.length < 2) {
+      const tokens = line.split(/\s+/);
+      const gender = normaliseGender(tokens[tokens.length - 1]);
+      if (gender && tokens.length >= 3 && Number.isFinite(parseFloat(tokens[tokens.length - 2]))) {
+        parts = [tokens.slice(0, -2).join(' '), tokens[tokens.length - 2], tokens[tokens.length - 1]];
+      } else if (tokens.length >= 2 && Number.isFinite(parseFloat(tokens[tokens.length - 1]))) {
+        parts = [tokens.slice(0, -1).join(' '), tokens[tokens.length - 1], ''];
+      } else {
+        parts = [line, '', ''];
+      }
+    }
+
+    const name = (parts[0] || '').trim();
+    if (!name) {
+      skipped.push(line);
+      continue;
+    }
+    addPlayer(name, parts[1], parts[2]);
+    added.push(name);
+  }
+  return { added, skipped };
+}
+
+/* ---------- generating ---------- */
+
+function readOptions() {
+  const format = document.querySelector('input[name="format"]:checked').value;
+  return {
+    format,
+    genderRule: els.genderRule.value,
+    courts: 1,
+    rounds: clamp(parseInt(els.rounds.value, 10) || 1, 1, 10),
+  };
+}
+
+function generate() {
+  const options = readOptions();
+  const perCourt = options.format === 'singles' ? 2 : 4;
+  els.error.hidden = true;
+
+  if (players.length < perCourt) {
+    els.error.textContent = `Add at least ${perCourt} players for ${options.format}.`;
+    els.error.hidden = false;
+    showView('players');
+    return;
+  }
+
+  const previouslyPlayed = sessionHistory?.playedLast || [];
+  const previousHistory = sessionHistory;
+  lastRun = generateRounds(players, { ...options, history: sessionHistory });
+  lastRun.baseHistory = previousHistory;
+  lastRun.doneMatches = [];
+  lastRun.repeated = lastRun.rounds[0].matches
+    .flatMap((match) => match.teams.flat())
+    .filter((player) => previouslyPlayed.includes(player.id)).length;
+  lastOptions = options;
+  sessionHistory = lastRun.history;
+  renderResults(lastRun, options);
+  showView('results');
+}
+
+function qualityClass(gap) {
+  if (gap <= 0.5) return ['even', 'Even match'];
+  if (gap <= 1.5) return ['close', 'Close match'];
+  return ['lopsided', 'Lopsided'];
+}
+
+function playerChip(player) {
+  return `<span class="player-chip" data-player-id="${player.id}">${escapeHtml(player.name)}<span class="g">${player.gender}</span><small>${formatSkill(player.skill)}</small></span>`;
+}
+
+function teamMarkup(team, index) {
+  return `
+    <div class="team${index === 1 ? ' team-b' : ''}">
+      <div class="team-players">${team.map(playerChip).join('')}</div>
+      <span class="team-total">${formatSkill(teamTotal(team))}</span>
+    </div>
+  `;
+}
+
+function courtMarkup(match, round, format) {
+  const gap = matchGap(match.teams);
+  let cls = 'even';
+  let label = 'Matched';
+  if (format !== 'singles') {
+    [cls, label] = qualityClass(gap);
+  } else if (gap > 1) {
+    cls = 'close';
+    label = 'Close match';
+  }
+
+  const bench = round.sitting;
+  const benchMarkup = bench.length
+    ? `<div class="bench-swap">
+        <span class="bench-label">${match.done ? 'Bench' : 'Swap in from the bench — tap a player, then the player they replace'}</span>
+        <div class="bench-chips">
+          ${bench
+            .map(
+              (p) =>
+                `<button type="button" class="bench-chip" data-action="bench" data-id="${p.id}"${match.done ? ' disabled' : ''}>${escapeHtml(p.name)} <small>${formatSkill(p.skill)}</small></button>`,
+            )
+            .join('')}
+        </div>
+      </div>`
+    : '<p class="bench-empty">Nobody resting — everyone is on court.</p>';
+
+  return `
+    <div
+      class="court${match.done ? ' is-done' : ''}"
+      data-round="${round.number}"
+      data-court="${match.court}"
+    >
+      <div class="court-head">
+        <span>Court ${match.court}</span>
+        <span class="badge ${cls}">${match.done ? 'Played' : label}</span>
+      </div>
+      <div class="teams">
+        ${teamMarkup(match.teams[0], 0)}
+        <div class="vs">vs</div>
+        ${teamMarkup(match.teams[1], 1)}
+      </div>
+      <div class="court-foot">Team skill gap: ${formatSkill(gap)}</div>
+      ${benchMarkup}
+      <div class="court-actions">
+        <button
+          class="mini-btn${match.done ? '' : ' ok'}"
+          type="button"
+          data-action="done"
+          data-round="${round.number}"
+          data-court="${match.court}"
+        >${match.done ? 'Undo' : 'Mark done'}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderResults(run, options) {
+  const { rounds } = run;
+  const notes = [...new Set(rounds.map((r) => r.note).filter(Boolean))];
+  if (run.courtsRequested > run.courts) {
+    notes.unshift(
+      `Only ${run.courts} court${run.courts === 1 ? '' : 's'} can be filled with ${players.length} players — used ${run.courts} of ${run.courtsRequested} requested.`,
+    );
+  }
+  if (run.repeated) {
+    notes.unshift(
+      `Only ${players.length} players available, so ${run.repeated} who just played stay on court — add more players to give everyone a rest.`,
+    );
+  }
+
+  const totalMatches = rounds.reduce((sum, round) => sum + round.matches.length, 0);
+  const doneMatches = rounds.reduce(
+    (sum, round) => sum + round.matches.filter((match) => match.done).length,
+    0,
+  );
+  const summary = `${players.length} players · ${options.format === 'singles' ? 'Singles' : 'Doubles'} · ${run.courts} court${run.courts === 1 ? '' : 's'} · ${rounds.length} round${rounds.length === 1 ? '' : 's'}${doneMatches ? ` · ${doneMatches}/${totalMatches} played` : ''}`;
+
+  const roundsMarkup = rounds
+    .map((round) => {
+      const playing = round.matches.length * (options.format === 'singles' ? 2 : 4);
+      const sitting = round.sitting.length
+        ? `<div class="sit"><strong>Resting:</strong> ${round.sitting.map((p) => escapeHtml(p.name)).join(', ')}</div>`
+        : '';
+      return `
+        <article class="round">
+          <div class="round-head">
+            <h3>Round ${round.number}</h3>
+            <span class="meta">${playing} playing${round.sitting.length ? ` · ${round.sitting.length} resting` : ''}</span>
+          </div>
+          <div class="courts">
+            ${round.matches.map((match) => courtMarkup(match, round, options.format)).join('')}
+          </div>
+          ${round.note ? `<p class="note" style="margin-top:10px">${escapeHtml(round.note)}</p>` : ''}
+          ${sitting}
+        </article>
+      `;
+    })
+    .join('');
+
+  els.resultsEmpty.hidden = true;
+  els.rerollBtn.hidden = false;
+  els.resultsAdd.hidden = false;
+  els.resultsBody.innerHTML = `
+    <p class="run-summary">${summary}</p>
+    ${notes.map((note) => `<p class="note">${escapeHtml(note)}</p>`).join('')}
+    ${roundsMarkup}
+  `;
+}
+
+/* ---------- editing a generated game ---------- */
+
+function findMatch(roundNumber, courtNumber) {
+  const round = lastRun?.rounds.find((r) => r.number === roundNumber);
+  const match = round?.matches.find((m) => m.court === courtNumber);
+  return { round, match };
+}
+
+function refreshResults() {
+  if (!lastRun || !lastOptions) return;
+  renderResults(lastRun, lastOptions);
+}
+
+/** Swap one player on court with a resting player, keeping the team slot. */
+function swapPlayer(round, match, outId, inId) {
+  const incoming = round.sitting.find((p) => p.id === inId);
+  if (!incoming) return false;
+
+  for (const team of match.teams) {
+    const index = team.findIndex((p) => p.id === outId);
+    if (index === -1) continue;
+    const outgoing = team[index];
+    team[index] = incoming;
+    round.sitting = round.sitting.filter((p) => p.id !== incoming.id);
+    round.sitting.push(outgoing);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Rest history follows the matches actually marked as played; with none
+ * marked, the whole generated batch counts as played (as before).
+ */
+function syncSessionHistory() {
+  if (!lastRun) return;
+  const done = lastRun.doneMatches || [];
+  if (!done.length) {
+    sessionHistory = lastRun.history;
+    return;
+  }
+
+  const gamesPlayed = { ...(lastRun.baseHistory?.gamesPlayed || {}) };
+  let playedLast = [...(lastRun.baseHistory?.playedLast || [])];
+  for (const match of done) {
+    const played = match.teams.flat();
+    for (const player of played) gamesPlayed[player.id] = (gamesPlayed[player.id] || 0) + 1;
+    playedLast = played.map((player) => player.id);
+  }
+  sessionHistory = { gamesPlayed, playedLast };
+}
+
+function toggleMatchDone(match) {
+  if (!lastRun) return;
+  lastRun.doneMatches = lastRun.doneMatches || [];
+  if (match.done) {
+    match.done = false;
+    lastRun.doneMatches = lastRun.doneMatches.filter((m) => m !== match);
+  } else {
+    match.done = true;
+    lastRun.doneMatches.push(match);
+  }
+  syncSessionHistory();
+  refreshResults();
+}
+
+els.resultsBody.addEventListener('click', (event) => {
+  if (!lastRun) return;
+
+  // Pick the resting player who should come on.
+  const benchChip = event.target.closest('[data-action="bench"]');
+  if (benchChip) {
+    const court = benchChip.closest('.court');
+    const alreadySelected = court.dataset.swapIn === benchChip.dataset.id;
+    for (const chip of court.querySelectorAll('.bench-chip')) chip.classList.remove('is-selected');
+    court.classList.toggle('is-swapping', !alreadySelected);
+    if (alreadySelected) {
+      delete court.dataset.swapIn;
+    } else {
+      court.dataset.swapIn = benchChip.dataset.id;
+      benchChip.classList.add('is-selected');
+    }
+    return;
+  }
+
+  // Then tap the player on court they replace.
+  const target = event.target.closest('.player-chip');
+  if (target) {
+    const court = target.closest('.court');
+    if (!court || !court.classList.contains('is-swapping')) return;
+    const inId = court.dataset.swapIn;
+    if (!inId) return;
+    const { round, match } = findMatch(
+      Number(court.dataset.round),
+      Number(court.dataset.court),
+    );
+    if (round && match && swapPlayer(round, match, target.dataset.playerId, inId)) {
+      refreshResults();
+    }
+    return;
+  }
+
+  const doneButton = event.target.closest('[data-action="done"]');
+  if (!doneButton) return;
+  const { round, match } = findMatch(
+    Number(doneButton.dataset.round),
+    Number(doneButton.dataset.court),
+  );
+  if (round && match) toggleMatchDone(match);
+});
+
+/* ---------- install / offline ---------- */
+
+let installEvent = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installEvent = event;
+  els.installBtn.hidden = false;
+});
+
+els.installBtn.addEventListener('click', async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  try {
+    await installEvent.userChoice;
+  } catch {
+    // user dismissed the prompt
+  }
+  installEvent = null;
+  els.installBtn.hidden = true;
+});
+
+window.addEventListener('appinstalled', () => {
+  els.installBtn.hidden = true;
+});
+
+function isStandalone() {
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true
+  );
+}
+
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone()) {
+  try {
+    if (localStorage.getItem(TIP_KEY) !== 'dismissed') els.iosTip.hidden = false;
+  } catch {
+    els.iosTip.hidden = false;
+  }
+}
+
+els.iosDismiss.addEventListener('click', () => {
+  els.iosTip.hidden = true;
+  try {
+    localStorage.setItem(TIP_KEY, 'dismissed');
+  } catch {
+    // ignore
+  }
+});
+
+if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Offline support is optional; the app still runs online.
+    });
+  });
+}
+
+/* ---------- wiring ---------- */
+
+for (const skill of SKILLS) {
+  const option = document.createElement('option');
+  option.value = String(skill);
+  option.textContent = formatSkill(skill);
+  if (skill === 3) option.selected = true;
+  els.skill.append(option);
+
+  const quickOption = option.cloneNode(true);
+  els.quickSkill.append(quickOption);
+}
+
+els.addForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = els.name.value.trim();
+  if (!name) {
+    els.name.focus();
+    return;
+  }
+  addPlayer(name, els.skill.value, els.gender.value);
+  savePlayers();
+  renderPlayers();
+  els.name.value = '';
+  setStatus(`Added ${name}.`);
+  els.name.focus();
+});
+
+els.bulkBtn.addEventListener('click', () => {
+  const { added, skipped } = parseBulk(els.bulkInput.value);
+  if (!added.length) {
+    setStatus('No players found — use one player per line.', 'warn');
+    return;
+  }
+  savePlayers();
+  renderPlayers();
+  els.bulkInput.value = '';
+  setStatus(
+    skipped.length
+      ? `Added ${added.length} player${added.length === 1 ? '' : 's'}, skipped ${skipped.length} line${skipped.length === 1 ? '' : 's'}.`
+      : `Added ${added.length} player${added.length === 1 ? '' : 's'}.`,
+    skipped.length ? 'warn' : 'info',
+  );
+});
+
+els.clearBtn.addEventListener('click', () => {
+  if (!players.length) return;
+  if (!window.confirm('Remove all players?')) return;
+  players = [];
+  savePlayers();
+  renderPlayers();
+  els.resultsBody.innerHTML = '';
+  els.resultsEmpty.hidden = false;
+  els.rerollBtn.hidden = true;
+  els.resultsAdd.hidden = true;
+  lastRun = null;
+  lastOptions = null;
+  sessionHistory = null;
+  setStatus('Player list cleared.');
+});
+
+els.exampleBtn.addEventListener('click', () => {
+  if (players.length && !window.confirm('Replace the current player list with the 12-player example?')) {
+    return;
+  }
+  players = EXAMPLE_PLAYERS.map(([name, skill, gender]) => ({
+    id: newId(),
+    name,
+    skill,
+    gender,
+  }));
+  sessionHistory = null;
+  savePlayers();
+  renderPlayers();
+  setStatus('Loaded 12 example players.');
+});
+
+els.generateBtn.addEventListener('click', generate);
+
+els.rerollBtn.addEventListener('click', () => {
+  if (lastRun) generate();
+});
+
+els.goSetupBtn.addEventListener('click', () => showView('setup'));
+
+function quickAddPlayer() {
+  const name = els.quickName.value.trim();
+  if (!name) {
+    els.quickName.focus();
+    return;
+  }
+  addPlayer(name, els.quickSkill.value, els.quickGender.value);
+  savePlayers();
+  renderPlayers();
+  els.quickName.value = '';
+  els.quickStatus.hidden = false;
+  els.quickStatus.textContent = `Added ${name}. Tap New matchups — players from the last game rest first.`;
+  els.quickName.focus();
+}
+
+els.quickAddBtn.addEventListener('click', quickAddPlayer);
+
+els.quickName.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  quickAddPlayer();
+});
+
+for (const tab of els.tabs) {
+  tab.addEventListener('click', () => showView(tab.dataset.view));
+}
+
+for (const radio of document.querySelectorAll('input[name="format"]')) {
+  radio.addEventListener('change', updateCourtsHint);
+}
+
+renderPlayers();
