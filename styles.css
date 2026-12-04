@@ -1309,11 +1309,18 @@ textarea {
   gap: 6px;
 }
 
+.pay-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
 .pay-btn {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 8px 12px;
   min-height: 48px;
   border: 1px solid #e1e7e0;
@@ -1322,6 +1329,49 @@ textarea {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.pay-pledge {
+  flex: none;
+  padding: 0 10px;
+  min-height: 48px;
+  border: 1px solid #e1e7e0;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pay-pledge.has-pledge {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.pay-item.has-pledge .pay-share {
+  color: var(--green-dark);
+}
+
+.pledge-editor {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pledge-editor .pledge-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  font-size: 16px;
+}
+
+.pledge-editor .mini-btn {
+  flex: none;
+  padding: 8px 12px;
 }
 
 .pay-top {

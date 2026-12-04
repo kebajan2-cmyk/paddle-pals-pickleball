@@ -75,6 +75,8 @@ let lastOptions = null;
 let sessionHistory = null;
 /* Court rentals plus who has paid their share. */
 let rental = loadRental();
+/* Players whose pledge field is currently open. */
+const pledgeEdit = new Set();
 
 /* ---------- storage ---------- */
 
@@ -643,9 +645,16 @@ function loadRental() {
           .filter((item) => item.hours > 0)
       : [];
     const paid = raw.paid && typeof raw.paid === 'object' ? raw.paid : {};
-    return { items, paid };
+    const pledges = {};
+    if (raw.pledges && typeof raw.pledges === 'object') {
+      for (const [id, amount] of Object.entries(raw.pledges)) {
+        const value = Number(amount);
+        if (Number.isFinite(value) && value > 0) pledges[id] = value;
+      }
+    }
+    return { items, paid, pledges };
   } catch {
-    return { items: [], paid: {} };
+    return { items: [], paid: {}, pledges: {} };
   }
 }
 
@@ -685,19 +694,43 @@ function rentalSharers() {
   return list.length ? { list, fromMatchups: true } : { list: players, fromMatchups: false };
 }
 
+/**
+ * Pledges come off the total first; whatever is left is split evenly between
+ * the players who did not pledge a bigger amount.
+ */
 function rentalTotals() {
   const total = rental.items.reduce((sum, item) => sum + item.hours * item.rate, 0);
   const { list: sharers, fromMatchups } = rentalSharers();
   const heads = sharers.length;
-  const perPlayer = heads ? total / heads : 0;
-  const paidCount = sharers.filter((player) => rental.paid[player.id]).length;
-  const collected = perPlayer * paidCount;
+  const pledges = rental.pledges || {};
+
+  const pledgeOf = (player) => {
+    const value = Number(pledges[player.id]) || 0;
+    return value > 0 ? value : 0;
+  };
+  const pledgeTotal = sharers.reduce((sum, player) => sum + pledgeOf(player), 0);
+  const remaining = Math.max(0, total - Math.min(pledgeTotal, total));
+  const sharersLeft = sharers.filter((player) => pledgeOf(player) === 0);
+  const perPlayer = sharersLeft.length ? remaining / sharersLeft.length : 0;
+
+  const dues = new Map(
+    sharers.map((player) => [player.id, pledgeOf(player) || perPlayer]),
+  );
+
+  const paidPlayers = sharers.filter((player) => rental.paid[player.id]);
+  const paidCount = paidPlayers.length;
+  const collected = paidPlayers.reduce((sum, player) => sum + (dues.get(player.id) || 0), 0);
+
   return {
     total,
     sharers,
     fromMatchups,
     heads,
+    pledgeOf,
+    pledgeTotal: Math.min(pledgeTotal, total),
     perPlayer,
+    sharersLeft: sharersLeft.length,
+    dues,
     paidCount,
     collected,
     outstanding: Math.max(0, total - collected),
@@ -719,10 +752,33 @@ function setRentalStatus(message) {
 }
 
 function renderRental() {
-  const { total, sharers, fromMatchups, heads, perPlayer, paidCount, collected, outstanding } =
-    rentalTotals();
+  const {
+    total,
+    sharers,
+    fromMatchups,
+    heads,
+    perPlayer,
+    pledgeOf,
+    pledgeTotal,
+    sharersLeft,
+    dues,
+    paidCount,
+    collected,
+    outstanding,
+  } = rentalTotals();
   const items = rental.items;
   const meter = heads ? Math.round((paidCount / heads) * 100) : 0;
+  const splitNote = !heads
+    ? 'Add players on the Players tab to split the cost.'
+    : !items.length
+      ? 'No rentals yet — add one above to split the cost.'
+      : pledgeTotal > 0
+        ? sharersLeft
+          ? `${money(pledgeTotal)} pledged up front — the remaining ${money(total - pledgeTotal)} is split between the other ${sharersLeft} player${sharersLeft === 1 ? '' : 's'}.`
+          : `${money(pledgeTotal)} pledged — that covers the whole rental.`
+        : fromMatchups
+          ? `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} playing in the current matchups.`
+          : `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} in your list — generate matchups to split only among players on court.`;
 
   const summary = `
     <div class="card rental-summary">
@@ -732,15 +788,7 @@ function renderRental() {
         <div><span>Collected</span><strong class="ok">${money(collected)}</strong></div>
         <div><span>Still due</span><strong class="${outstanding > 0.005 ? 'due' : 'ok'}">${money(outstanding)}</strong></div>
       </div>
-      <p class="hint rental-hint">${
-        heads
-          ? items.length
-            ? fromMatchups
-              ? `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} playing in the current matchups.`
-              : `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} in your list — generate matchups to split only among players on court.`
-            : 'No rentals yet — add one above to split the cost.'
-          : 'Add players on the Players tab to split the cost.'
-      }</p>
+      <p class="hint rental-hint">${splitNote}</p>
     </div>`;
 
   const rentalsCard = items.length
@@ -773,21 +821,62 @@ function renderRental() {
         <span class="rental-progress">${paidCount}/${heads} paid</span>
       </div>
       <div class="rental-meter" role="presentation"><span style="width:${meter}%"></span></div>
-      <p class="hint rental-hint">Each player's share is ${money(perPlayer)}. Tap a player to mark them paid.</p>
+      <p class="hint rental-hint">${
+        pledgeTotal > 0
+          ? `Pledges come off the total first, so each other player shares ${money(perPlayer)}. Tap a player to mark them paid.`
+          : `Each player's share is ${money(perPlayer)}. Tap a player to mark them paid.`
+      }</p>
       <ul class="pay-list">
         ${sharers
           .map((player) => {
             const paid = !!rental.paid[player.id];
+            const pledge = pledgeOf(player);
+            const due = dues.get(player.id) || 0;
+            const editing = pledgeEdit.has(player.id);
+            const state = paid
+              ? pledge
+                ? `Paid · pledged ${money(pledge)}`
+                : 'Paid'
+              : pledge
+                ? `Pledged ${money(pledge)} — tap to mark paid`
+                : 'Tap to mark paid';
             return `
-          <li class="pay-item${paid ? ' is-paid' : ''}">
-            <button class="pay-btn" type="button" data-pay="${player.id}" aria-pressed="${paid}">
-              <span class="pay-top">
-                <span class="pay-check" aria-hidden="true">${paid ? '✓' : ''}</span>
-                <span class="pay-name">${escapeHtml(player.name)}</span>
-                <span class="pay-share">${money(perPlayer)}</span>
-              </span>
-              <span class="pay-state">${paid ? 'Paid' : 'Tap to mark paid'}</span>
-            </button>
+          <li class="pay-item${paid ? ' is-paid' : ''}${pledge ? ' has-pledge' : ''}">
+            <div class="pay-row">
+              <button class="pay-btn" type="button" data-pay="${player.id}" aria-pressed="${paid}">
+                <span class="pay-top">
+                  <span class="pay-check" aria-hidden="true">${paid ? '✓' : ''}</span>
+                  <span class="pay-name">${escapeHtml(player.name)}</span>
+                  <span class="pay-share">${money(due)}</span>
+                </span>
+                <span class="pay-state">${state}</span>
+              </button>
+              <button
+                class="pay-pledge${pledge ? ' has-pledge' : ''}"
+                type="button"
+                data-pledge-edit="${player.id}"
+                aria-label="${pledge ? 'Change' : 'Set'} pledge for ${escapeHtml(player.name)}"
+              >${pledge ? 'Edit' : 'Pledge'}</button>
+            </div>
+            ${
+              editing
+                ? `<div class="pledge-editor">
+              <input
+                class="pledge-input"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="1"
+                data-pledge-input="${player.id}"
+                value="${pledge ? pledge : ''}"
+                placeholder="${due.toFixed(2)}"
+                aria-label="Pledge amount for ${escapeHtml(player.name)}"
+              />
+              <button class="mini-btn" type="button" data-pledge-save="${player.id}">Set</button>
+              <button class="mini-btn" type="button" data-pledge-cancel="${player.id}">Cancel</button>
+            </div>`
+                : ''
+            }
           </li>`;
           })
           .join('')}
@@ -1042,6 +1131,15 @@ els.rentalForm.addEventListener('submit', (event) => {
   setRentalStatus(`Added ${label}: ${formatHours(hours)} h at ${money(rate)}/h.`);
 });
 
+function setPledge(id, raw) {
+  const value = parseFloat(raw);
+  if (!Number.isFinite(value) || value <= 0) delete rental.pledges[id];
+  else rental.pledges[id] = Math.round(value * 100) / 100;
+  pledgeEdit.delete(id);
+  saveRental();
+  renderRental();
+}
+
 els.rentalBody.addEventListener('click', (event) => {
   const payBtn = event.target.closest('[data-pay]');
   if (payBtn) {
@@ -1049,6 +1147,35 @@ els.rentalBody.addEventListener('click', (event) => {
     if (rental.paid[id]) delete rental.paid[id];
     else rental.paid[id] = true;
     saveRental();
+    renderRental();
+    return;
+  }
+
+  const pledgeBtn = event.target.closest('[data-pledge-edit]');
+  if (pledgeBtn) {
+    const id = pledgeBtn.dataset.pledgeEdit;
+    if (pledgeEdit.has(id)) pledgeEdit.delete(id);
+    else pledgeEdit.add(id);
+    renderRental();
+    const input = els.rentalBody.querySelector(`[data-pledge-input="${id}"]`);
+    if (input) {
+      input.focus();
+      input.select();
+    }
+    return;
+  }
+
+  const pledgeSave = event.target.closest('[data-pledge-save]');
+  if (pledgeSave) {
+    const id = pledgeSave.dataset.pledgeSave;
+    const input = els.rentalBody.querySelector(`[data-pledge-input="${id}"]`);
+    setPledge(id, input ? input.value : '');
+    return;
+  }
+
+  const pledgeCancel = event.target.closest('[data-pledge-cancel]');
+  if (pledgeCancel) {
+    pledgeEdit.delete(pledgeCancel.dataset.pledgeCancel);
     renderRental();
     return;
   }
@@ -1061,10 +1188,24 @@ els.rentalBody.addEventListener('click', (event) => {
   setRentalStatus('');
 });
 
+// Committing a pledge with Enter or by leaving the field.
+els.rentalBody.addEventListener('change', (event) => {
+  const input = event.target.closest('[data-pledge-input]');
+  if (input) setPledge(input.dataset.pledgeInput, input.value);
+});
+
+els.rentalBody.addEventListener('keydown', (event) => {
+  const input = event.target.closest('[data-pledge-input]');
+  if (!input || event.key !== 'Enter') return;
+  event.preventDefault();
+  setPledge(input.dataset.pledgeInput, input.value);
+});
+
 els.rentalClear.addEventListener('click', () => {
   if (!rental.items.length && !Object.keys(rental.paid).length) return;
   if (!window.confirm('Clear all rentals and payment marks?')) return;
-  rental = { items: [], paid: {} };
+  rental = { items: [], paid: {}, pledges: {} };
+  pledgeEdit.clear();
   saveRental();
   renderRental();
   setRentalStatus('Rentals and payments cleared.');
