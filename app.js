@@ -709,13 +709,17 @@ function rentalTotals() {
     return value > 0 ? value : 0;
   };
   const pledgeTotal = sharers.reduce((sum, player) => sum + pledgeOf(player), 0);
+  const covered = total > 0 && pledgeTotal >= total - 0.005;
   const remaining = Math.max(0, total - Math.min(pledgeTotal, total));
   const sharersLeft = sharers.filter((player) => pledgeOf(player) === 0);
   const perPlayer = sharersLeft.length ? remaining / sharersLeft.length : 0;
+  // Pledges never count for more than the rental itself: when they add up to
+  // more than the total, each pledge is scaled down so payments can't exceed it.
+  const pledgeScale = covered && pledgeTotal > 0 ? total / pledgeTotal : 1;
+  const dueOf = (player) =>
+    pledgeOf(player) ? pledgeOf(player) * pledgeScale : perPlayer;
 
-  const dues = new Map(
-    sharers.map((player) => [player.id, pledgeOf(player) || perPlayer]),
-  );
+  const dues = new Map(sharers.map((player) => [player.id, dueOf(player)]));
 
   const paidPlayers = sharers.filter((player) => rental.paid[player.id]);
   const paidCount = paidPlayers.length;
@@ -727,7 +731,9 @@ function rentalTotals() {
     fromMatchups,
     heads,
     pledgeOf,
-    pledgeTotal: Math.min(pledgeTotal, total),
+    pledgeTotal,
+    pledgeScale,
+    covered,
     perPlayer,
     sharersLeft: sharersLeft.length,
     dues,
@@ -760,6 +766,8 @@ function renderRental() {
     perPlayer,
     pledgeOf,
     pledgeTotal,
+    pledgeScale,
+    covered,
     sharersLeft,
     dues,
     paidCount,
@@ -772,10 +780,12 @@ function renderRental() {
     ? 'Add players on the Players tab to split the cost.'
     : !items.length
       ? 'No rentals yet — add one above to split the cost.'
-      : pledgeTotal > 0
-        ? sharersLeft
-          ? `${money(pledgeTotal)} pledged up front — the remaining ${money(total - pledgeTotal)} is split between the other ${sharersLeft} player${sharersLeft === 1 ? '' : 's'}.`
-          : `${money(pledgeTotal)} pledged — that covers the whole rental.`
+      : covered
+        ? `Pledges total ${money(pledgeTotal)}, which covers the whole ${money(total)} rental — nobody else owes anything.`
+        : pledgeTotal > 0
+          ? sharersLeft
+            ? `${money(pledgeTotal)} pledged up front — the remaining ${money(total - pledgeTotal)} is split between the other ${sharersLeft} player${sharersLeft === 1 ? '' : 's'}.`
+            : `${money(pledgeTotal)} pledged — that covers the whole rental.`
         : fromMatchups
           ? `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} playing in the current matchups.`
           : `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} in your list — generate matchups to split only among players on court.`;
@@ -822,9 +832,11 @@ function renderRental() {
       </div>
       <div class="rental-meter" role="presentation"><span style="width:${meter}%"></span></div>
       <p class="hint rental-hint">${
-        pledgeTotal > 0
-          ? `Pledges come off the total first, so each other player shares ${money(perPlayer)}. Tap a player to mark them paid.`
-          : `Each player's share is ${money(perPlayer)}. Tap a player to mark them paid.`
+        covered
+          ? 'Pledges cover the whole rental — nothing left to share. Tap a player to mark them paid.'
+          : pledgeTotal > 0
+            ? `Pledges come off the total first, so each other player shares ${money(perPlayer)}. Tap a player to mark them paid.`
+            : `Each player's share is ${money(perPlayer)}. Tap a player to mark them paid.`
       }</p>
       <ul class="pay-list">
         ${sharers
@@ -833,12 +845,15 @@ function renderRental() {
             const pledge = pledgeOf(player);
             const due = dues.get(player.id) || 0;
             const editing = pledgeEdit.has(player.id);
+            // A pledge larger than the remaining cost is scaled down so the
+            // money collected can never pass the rental total.
+            const counted = pledge && pledgeScale < 1 ? ` · counts ${money(due)}` : '';
             const state = paid
               ? pledge
-                ? `Paid · pledged ${money(pledge)}`
+                ? `Paid · pledged ${money(pledge)}${counted}`
                 : 'Paid'
               : pledge
-                ? `Pledged ${money(pledge)} — tap to mark paid`
+                ? `Pledged ${money(pledge)}${counted} — tap to mark paid`
                 : 'Tap to mark paid';
             return `
           <li class="pay-item${paid ? ' is-paid' : ''}${pledge ? ' has-pledge' : ''}">
