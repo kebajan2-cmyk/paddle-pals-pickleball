@@ -1169,6 +1169,221 @@ textarea {
   font-size: 0.8rem;
 }
 
+/* ---------- Court rental ---------- */
+
+.rental-summary .rental-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rental-figures > div {
+  background: #f4f8f3;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.rental-figures span {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rental-figures strong {
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rental-figures strong.ok {
+  color: var(--green-dark);
+}
+
+.rental-figures strong.due {
+  color: #a4620f;
+}
+
+.rental-hint {
+  margin: 10px 0 0;
+}
+
+.rental-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rental-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #eef2ee;
+}
+
+.rental-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rental-item-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rental-item-name {
+  font-size: 0.88rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rental-item-meta {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.rental-item-amount {
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rental-remove {
+  border: 0;
+  background: none;
+  padding: 6px 2px 6px 6px;
+  min-height: 38px;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: #a9b5ae;
+  cursor: pointer;
+}
+
+.rental-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rental-head-label {
+  margin-bottom: 0;
+}
+
+.rental-progress {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.rental-meter {
+  margin: 8px 0 2px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e7ece7;
+  overflow: hidden;
+}
+
+.rental-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--green);
+  transition: width 0.2s ease;
+}
+
+.pay-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pay-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 12px;
+  min-height: 48px;
+  border: 1px solid #e1e7e0;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pay-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pay-check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #c6d1c9;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  color: #fff;
+}
+
+.pay-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pay-share {
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.pay-state {
+  padding-left: 32px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.pay-item.is-paid .pay-btn {
+  border-color: #b7ddc6;
+  background: #f1f9f4;
+}
+
+.pay-item.is-paid .pay-check {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.pay-item.is-paid .pay-share {
+  color: var(--green-dark);
+}
+
+.pay-item.is-paid .pay-state {
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
 /* ---------- Tab bar ---------- */
 
 .tabbar {
@@ -1180,7 +1395,7 @@ textarea {
   width: 100%;
   max-width: 620px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
   background: rgba(255, 255, 255, 0.94);

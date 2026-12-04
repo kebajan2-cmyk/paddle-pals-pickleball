@@ -153,6 +153,50 @@
           <div class="summary-card" id="setup-summary" hidden></div>
         </section>
 
+        <section class="view" id="view-rental" aria-labelledby="rental-title">
+          <div class="view-head">
+            <h2 id="rental-title">Court rental</h2>
+            <button class="text-btn danger" id="rental-clear-btn" type="button" hidden>Clear</button>
+          </div>
+
+          <form id="rental-form" class="card" autocomplete="off">
+            <span class="field-label">Add a rental</span>
+            <div class="field-row">
+              <label class="field">
+                <span>Hours</span>
+                <input
+                  id="rental-hours"
+                  type="number"
+                  inputmode="decimal"
+                  min="0.5"
+                  step="0.5"
+                  value="2"
+                />
+              </label>
+              <label class="field">
+                <span>Price per hour</span>
+                <input
+                  id="rental-rate"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="1"
+                  value="20"
+                />
+              </label>
+            </div>
+            <label class="field">
+              <span>Label (optional)</span>
+              <input id="rental-name" type="text" maxlength="30" placeholder="Court 1, Tuesday" />
+            </label>
+            <button class="btn primary" type="submit">Add rental</button>
+          </form>
+
+          <p class="status" id="rental-status" hidden></p>
+
+          <div id="rental-body"></div>
+        </section>
+
         <section class="view" id="view-results" aria-labelledby="results-title">
           <div class="view-head">
             <h2 id="results-title">Matchups</h2>
@@ -215,6 +259,13 @@
             <path d="M17 4l3 3-3 3M17 14l3 3-3 3" />
           </svg>
           Matchups
+        </button>
+        <button class="tab" type="button" data-view="rental">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2.5" y="5.5" width="19" height="13" rx="2.5" />
+            <path d="M2.5 10.5h19M6 14.5h4" />
+          </svg>
+          Rentals
         </button>
       </nav>
     </div>

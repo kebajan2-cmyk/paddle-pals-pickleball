@@ -1,6 +1,7 @@
 import { generateRounds, matchGap, teamTotal } from './randomizer.js';
 
 const STORAGE_KEY = 'pickleball-randomizer-players-v1';
+const RENTAL_KEY = 'pickleball-rentals-v1';
 const TIP_KEY = 'pickleball-ios-tip';
 const SKILLS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 const GENDER_LABEL = { M: 'Man', F: 'Woman', X: 'Other' };
@@ -41,6 +42,13 @@ const els = {
   installSteps: document.getElementById('install-steps'),
   installDismiss: document.getElementById('install-dismiss'),
   offlineNote: document.getElementById('offline-note'),
+  rentalForm: document.getElementById('rental-form'),
+  rentalHours: document.getElementById('rental-hours'),
+  rentalRate: document.getElementById('rental-rate'),
+  rentalName: document.getElementById('rental-name'),
+  rentalBody: document.getElementById('rental-body'),
+  rentalClear: document.getElementById('rental-clear-btn'),
+  rentalStatus: document.getElementById('rental-status'),
   tabs: [...document.querySelectorAll('.tab')],
   views: [...document.querySelectorAll('.view')],
 };
@@ -65,6 +73,8 @@ let lastRun = null;
 let lastOptions = null;
 /* Who played the last game, so the next generation can rest them. */
 let sessionHistory = null;
+/* Court rentals plus who has paid their share. */
+let rental = loadRental();
 
 /* ---------- storage ---------- */
 
@@ -169,6 +179,7 @@ function renderPlayers() {
 
   renderSetupSummary();
   updateCourtsHint();
+  renderRental();
 }
 
 function renderSetupSummary() {
@@ -609,6 +620,157 @@ els.resultsBody.addEventListener('click', (event) => {
   if (round && match) toggleMatchDone(match);
 });
 
+/* ---------- court rentals ---------- */
+
+function newRentalId() {
+  return `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function loadRental() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RENTAL_KEY) || '{}');
+    const items = Array.isArray(raw.items)
+      ? raw.items
+          .filter((item) => item && Number.isFinite(item.hours) && Number.isFinite(item.rate))
+          .map((item) => ({
+            id: typeof item.id === 'string' ? item.id : newRentalId(),
+            label: typeof item.label === 'string' ? item.label.slice(0, 30) : '',
+            hours: clamp(Number(item.hours), 0, 24),
+            rate: Math.max(0, Number(item.rate)),
+          }))
+          .filter((item) => item.hours > 0)
+      : [];
+    const paid = raw.paid && typeof raw.paid === 'object' ? raw.paid : {};
+    return { items, paid };
+  } catch {
+    return { items: [], paid: {} };
+  }
+}
+
+function saveRental() {
+  try {
+    localStorage.setItem(RENTAL_KEY, JSON.stringify(rental));
+  } catch {
+    // Storage can be unavailable — the totals still work.
+  }
+}
+
+function money(amount) {
+  return `$${amount.toFixed(2)}`;
+}
+
+function rentalTotals() {
+  const total = rental.items.reduce((sum, item) => sum + item.hours * item.rate, 0);
+  const heads = players.length;
+  const perPlayer = heads ? total / heads : 0;
+  const paidCount = players.filter((player) => rental.paid[player.id]).length;
+  const collected = perPlayer * paidCount;
+  return { total, heads, perPlayer, paidCount, collected, outstanding: Math.max(0, total - collected) };
+}
+
+function formatHours(hours) {
+  return String(Math.round(hours * 100) / 100);
+}
+
+function setRentalStatus(message) {
+  if (!message) {
+    els.rentalStatus.hidden = true;
+    els.rentalStatus.textContent = '';
+    return;
+  }
+  els.rentalStatus.hidden = false;
+  els.rentalStatus.textContent = message;
+}
+
+function renderRental() {
+  const { total, heads, perPlayer, paidCount, collected, outstanding } = rentalTotals();
+  const items = rental.items;
+  const meter = heads ? Math.round((paidCount / heads) * 100) : 0;
+
+  const summary = `
+    <div class="card rental-summary">
+      <div class="rental-figures">
+        <div><span>Total</span><strong>${money(total)}</strong></div>
+        <div><span>Per player</span><strong>${heads ? money(perPlayer) : '—'}</strong></div>
+        <div><span>Collected</span><strong class="ok">${money(collected)}</strong></div>
+        <div><span>Still due</span><strong class="${outstanding > 0.005 ? 'due' : 'ok'}">${money(outstanding)}</strong></div>
+      </div>
+      <p class="hint rental-hint">${
+        heads
+          ? items.length
+            ? `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} in your list.`
+            : 'No rentals yet — add one above to split the cost.'
+          : 'Add players on the Players tab to split the cost.'
+      }</p>
+    </div>`;
+
+  const rentalsCard = items.length
+    ? `
+    <div class="card">
+      <span class="field-label">Rentals (${items.length})</span>
+      <ul class="rental-list">
+        ${items
+          .map(
+            (item) => `
+          <li class="rental-item">
+            <div class="rental-item-main">
+              <span class="rental-item-name">${escapeHtml(item.label || 'Court rental')}</span>
+              <span class="rental-item-meta">${formatHours(item.hours)} h × ${money(item.rate)}/h</span>
+            </div>
+            <span class="rental-item-amount">${money(item.hours * item.rate)}</span>
+            <button class="rental-remove" type="button" data-rental-remove="${item.id}" aria-label="Remove ${escapeHtml(item.label || 'rental')}">&times;</button>
+          </li>`,
+          )
+          .join('')}
+      </ul>
+    </div>`
+    : '';
+
+  const payCard = heads
+    ? `
+    <div class="card">
+      <div class="rental-head">
+        <span class="field-label rental-head-label">Who has paid</span>
+        <span class="rental-progress">${paidCount}/${heads} paid</span>
+      </div>
+      <div class="rental-meter" role="presentation"><span style="width:${meter}%"></span></div>
+      <p class="hint rental-hint">Each player's share is ${money(perPlayer)}. Tap a player to mark them paid.</p>
+      <ul class="pay-list">
+        ${players
+          .map((player) => {
+            const paid = !!rental.paid[player.id];
+            return `
+          <li class="pay-item${paid ? ' is-paid' : ''}">
+            <button class="pay-btn" type="button" data-pay="${player.id}" aria-pressed="${paid}">
+              <span class="pay-top">
+                <span class="pay-check" aria-hidden="true">${paid ? '✓' : ''}</span>
+                <span class="pay-name">${escapeHtml(player.name)}</span>
+                <span class="pay-share">${money(perPlayer)}</span>
+              </span>
+              <span class="pay-state">${paid ? 'Paid' : 'Tap to mark paid'}</span>
+            </button>
+          </li>`;
+          })
+          .join('')}
+      </ul>
+    </div>`
+    : '';
+
+  els.rentalBody.innerHTML = summary + rentalsCard + payCard;
+  els.rentalClear.hidden = !items.length && !paidCount;
+}
+
+function addRental(label, hours, rate) {
+  rental.items.push({
+    id: newRentalId(),
+    label: String(label || '').trim().slice(0, 30),
+    hours: clamp(hours, 0.5, 24),
+    rate: Math.max(0, rate),
+  });
+  saveRental();
+  renderRental();
+}
+
 /* ---------- install / offline ---------- */
 
 let installEvent = null;
@@ -819,6 +981,54 @@ els.quickName.addEventListener('keydown', (event) => {
 for (const tab of els.tabs) {
   tab.addEventListener('click', () => showView(tab.dataset.view));
 }
+
+els.rentalForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const hours = parseFloat(els.rentalHours.value);
+  const rate = parseFloat(els.rentalRate.value);
+  if (!Number.isFinite(hours) || hours <= 0) {
+    els.rentalHours.focus();
+    setRentalStatus('Enter how many hours the court is rented.');
+    return;
+  }
+  if (!Number.isFinite(rate) || rate < 0) {
+    els.rentalRate.focus();
+    setRentalStatus('Enter the price per hour.');
+    return;
+  }
+  const label = els.rentalName.value.trim() || `Court ${rental.items.length + 1}`;
+  addRental(label, hours, rate);
+  els.rentalName.value = '';
+  setRentalStatus(`Added ${label}: ${formatHours(hours)} h at ${money(rate)}/h.`);
+});
+
+els.rentalBody.addEventListener('click', (event) => {
+  const payBtn = event.target.closest('[data-pay]');
+  if (payBtn) {
+    const id = payBtn.dataset.pay;
+    if (rental.paid[id]) delete rental.paid[id];
+    else rental.paid[id] = true;
+    saveRental();
+    renderRental();
+    return;
+  }
+
+  const removeBtn = event.target.closest('[data-rental-remove]');
+  if (!removeBtn) return;
+  rental.items = rental.items.filter((item) => item.id !== removeBtn.dataset.rentalRemove);
+  saveRental();
+  renderRental();
+  setRentalStatus('');
+});
+
+els.rentalClear.addEventListener('click', () => {
+  if (!rental.items.length && !Object.keys(rental.paid).length) return;
+  if (!window.confirm('Clear all rentals and payment marks?')) return;
+  rental = { items: [], paid: {} };
+  saveRental();
+  renderRental();
+  setRentalStatus('Rentals and payments cleared.');
+});
 
 for (const radio of document.querySelectorAll('input[name="format"]')) {
   radio.addEventListener('change', updateCourtsHint);
