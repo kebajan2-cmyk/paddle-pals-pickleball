@@ -35,8 +35,12 @@ const els = {
   quickAddBtn: document.getElementById('quick-add-btn'),
   quickStatus: document.getElementById('quick-status'),
   installBtn: document.getElementById('install-btn'),
-  iosTip: document.getElementById('ios-tip'),
-  iosDismiss: document.getElementById('ios-dismiss'),
+  installCard: document.getElementById('install-card'),
+  installCardBtn: document.getElementById('install-card-btn'),
+  installCopy: document.getElementById('install-copy'),
+  installSteps: document.getElementById('install-steps'),
+  installDismiss: document.getElementById('install-dismiss'),
+  offlineNote: document.getElementById('offline-note'),
   tabs: [...document.querySelectorAll('.tab')],
   views: [...document.querySelectorAll('.view')],
 };
@@ -564,28 +568,6 @@ els.resultsBody.addEventListener('click', (event) => {
 
 let installEvent = null;
 
-window.addEventListener('beforeinstallprompt', (event) => {
-  event.preventDefault();
-  installEvent = event;
-  els.installBtn.hidden = false;
-});
-
-els.installBtn.addEventListener('click', async () => {
-  if (!installEvent) return;
-  installEvent.prompt();
-  try {
-    await installEvent.userChoice;
-  } catch {
-    // user dismissed the prompt
-  }
-  installEvent = null;
-  els.installBtn.hidden = true;
-});
-
-window.addEventListener('appinstalled', () => {
-  els.installBtn.hidden = true;
-});
-
 function isStandalone() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -593,16 +575,72 @@ function isStandalone() {
   );
 }
 
-if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone()) {
+function isIos() {
+  return (
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function installDismissed() {
   try {
-    if (localStorage.getItem(TIP_KEY) !== 'dismissed') els.iosTip.hidden = false;
+    return localStorage.getItem(TIP_KEY) === 'dismissed';
   } catch {
-    els.iosTip.hidden = false;
+    return false;
   }
 }
 
-els.iosDismiss.addEventListener('click', () => {
-  els.iosTip.hidden = true;
+/** `mode` is 'prompt' (Android/desktop has a real install dialog) or 'ios'. */
+function showInstallCard(mode) {
+  if (isStandalone() || installDismissed()) return;
+  const ios = mode === 'ios';
+  els.installCard.hidden = false;
+  els.installSteps.hidden = !ios;
+  els.installCardBtn.hidden = ios;
+  els.installCopy.textContent = ios
+    ? 'Add Paddle Pals to your iPhone home screen for full-screen play. It also works offline.'
+    : 'Install Paddle Pals for full-screen play. Once added, it opens offline too.';
+}
+
+async function promptInstall() {
+  if (!installEvent) {
+    showInstallCard(isIos() ? 'ios' : 'prompt');
+    return;
+  }
+  const event = installEvent;
+  installEvent = null;
+  event.prompt();
+  let accepted = false;
+  try {
+    const choice = await event.userChoice;
+    accepted = choice?.outcome === 'accepted';
+  } catch {
+    // user dismissed the prompt
+  }
+  if (accepted) {
+    els.installBtn.hidden = true;
+    els.installCard.hidden = true;
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installEvent = event;
+  els.installBtn.hidden = false;
+  showInstallCard('prompt');
+});
+
+window.addEventListener('appinstalled', () => {
+  installEvent = null;
+  els.installBtn.hidden = true;
+  els.installCard.hidden = true;
+});
+
+els.installBtn.addEventListener('click', promptInstall);
+els.installCardBtn.addEventListener('click', promptInstall);
+
+els.installDismiss.addEventListener('click', () => {
+  els.installCard.hidden = true;
   try {
     localStorage.setItem(TIP_KEY, 'dismissed');
   } catch {
@@ -610,11 +648,18 @@ els.iosDismiss.addEventListener('click', () => {
   }
 });
 
+// iPhones never fire beforeinstallprompt, so show the Add to Home Screen steps.
+if (isIos() && !isStandalone()) showInstallCard('ios');
+
 if ('serviceWorker' in navigator && ['http:', 'https:'].includes(location.protocol)) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
+  window.addEventListener('load', async () => {
+    try {
+      await navigator.serviceWorker.register('./sw.js');
+      await navigator.serviceWorker.ready;
+      els.offlineNote.hidden = false;
+    } catch {
       // Offline support is optional; the app still runs online.
-    });
+    }
   });
 }
 

@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#1d7a55" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon-192.png" type="image/png" />
-    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -89,9 +89,24 @@
             No players yet. Add your first player above, or load the example roster.
           </p>
 
-          <p class="ios-tip" id="ios-tip" hidden>
-            <span>Install: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</span>
-            <button class="text-btn" id="ios-dismiss" type="button">Got it</button>
+          <section class="install-card" id="install-card" hidden aria-labelledby="install-title">
+            <div class="install-card-head">
+              <span class="field-label" id="install-title">Use it like an app</span>
+              <button class="text-btn" id="install-dismiss" type="button">Not now</button>
+            </div>
+            <p class="install-copy" id="install-copy">
+              Install Paddle Pals for full-screen play — it keeps working offline.
+            </p>
+            <button class="btn primary" id="install-card-btn" type="button">Install app</button>
+            <ol class="install-steps" id="install-steps" hidden>
+              <li>Tap the <strong>Share</strong> button in Safari.</li>
+              <li>Scroll and choose <strong>Add to Home Screen</strong>.</li>
+              <li>Tap <strong>Add</strong> — Paddle Pals opens full screen and works offline.</li>
+            </ol>
+          </section>
+
+          <p class="offline-note" id="offline-note" hidden>
+            <span class="dot-ok" aria-hidden="true"></span> Offline ready — this app opens without a connection.
           </p>
         </section>
 

@@ -503,18 +503,79 @@ textarea {
   border-radius: 14px;
 }
 
-.ios-tip {
+/* ---------- Install card ---------- */
+
+.install-card {
+  margin: 4px 0 12px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: #fff;
+  border: 1px solid #cfe6d6;
+  box-shadow: var(--shadow);
+}
+
+.install-card[hidden],
+.offline-note[hidden] {
+  display: none;
+}
+
+.install-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #fdf6e3;
-  border: 1px solid #f0e3bb;
-  color: #7d6110;
-  font-size: 0.8rem;
+}
+
+.install-card-head .field-label {
+  margin: 0;
+}
+
+.install-card-head .text-btn {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.install-copy {
+  margin: 6px 0 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.install-steps[hidden] {
+  display: none;
+}
+
+.install-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+
+.install-steps strong {
+  color: var(--green-dark);
+}
+
+.offline-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 2px 12px;
+  color: #4f6b5d;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.dot-ok {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  flex: none;
 }
 
 /* ---------- Setup ---------- */
