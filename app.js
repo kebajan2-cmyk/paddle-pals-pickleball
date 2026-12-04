@@ -301,6 +301,7 @@ function generate() {
   lastOptions = options;
   sessionHistory = lastRun.history;
   renderResults(lastRun, options);
+  renderRental();
   showView('results');
 }
 
@@ -504,6 +505,7 @@ function findMatch(roundNumber, courtNumber) {
 function refreshResults() {
   if (!lastRun || !lastOptions) return;
   renderResults(lastRun, lastOptions);
+  renderRental();
 }
 
 /** Swap one player on court with a resting player, keeping the team slot. */
@@ -659,13 +661,41 @@ function money(amount) {
   return `$${amount.toFixed(2)}`;
 }
 
+/**
+ * The players the cost is split between: everyone on court in at least one
+ * round of the current matchups, or the whole roster when nothing is generated.
+ */
+function rentalSharers() {
+  if (!lastRun) return { list: players, fromMatchups: false };
+  const ids = new Set();
+  for (const round of lastRun.rounds) {
+    for (const match of round.matches) {
+      for (const team of match.teams) {
+        for (const player of team) ids.add(player.id);
+      }
+    }
+  }
+  const list = players.filter((player) => ids.has(player.id));
+  return list.length ? { list, fromMatchups: true } : { list: players, fromMatchups: false };
+}
+
 function rentalTotals() {
   const total = rental.items.reduce((sum, item) => sum + item.hours * item.rate, 0);
-  const heads = players.length;
+  const { list: sharers, fromMatchups } = rentalSharers();
+  const heads = sharers.length;
   const perPlayer = heads ? total / heads : 0;
-  const paidCount = players.filter((player) => rental.paid[player.id]).length;
+  const paidCount = sharers.filter((player) => rental.paid[player.id]).length;
   const collected = perPlayer * paidCount;
-  return { total, heads, perPlayer, paidCount, collected, outstanding: Math.max(0, total - collected) };
+  return {
+    total,
+    sharers,
+    fromMatchups,
+    heads,
+    perPlayer,
+    paidCount,
+    collected,
+    outstanding: Math.max(0, total - collected),
+  };
 }
 
 function formatHours(hours) {
@@ -683,7 +713,8 @@ function setRentalStatus(message) {
 }
 
 function renderRental() {
-  const { total, heads, perPlayer, paidCount, collected, outstanding } = rentalTotals();
+  const { total, sharers, fromMatchups, heads, perPlayer, paidCount, collected, outstanding } =
+    rentalTotals();
   const items = rental.items;
   const meter = heads ? Math.round((paidCount / heads) * 100) : 0;
 
@@ -698,7 +729,9 @@ function renderRental() {
       <p class="hint rental-hint">${
         heads
           ? items.length
-            ? `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} in your list.`
+            ? fromMatchups
+              ? `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} playing in the current matchups.`
+              : `Split evenly between the ${heads} player${heads === 1 ? '' : 's'} in your list — generate matchups to split only among players on court.`
             : 'No rentals yet — add one above to split the cost.'
           : 'Add players on the Players tab to split the cost.'
       }</p>
@@ -736,7 +769,7 @@ function renderRental() {
       <div class="rental-meter" role="presentation"><span style="width:${meter}%"></span></div>
       <p class="hint rental-hint">Each player's share is ${money(perPlayer)}. Tap a player to mark them paid.</p>
       <ul class="pay-list">
-        ${players
+        ${sharers
           .map((player) => {
             const paid = !!rental.paid[player.id];
             return `
@@ -928,6 +961,7 @@ els.clearBtn.addEventListener('click', () => {
   lastRun = null;
   lastOptions = null;
   sessionHistory = null;
+  renderRental();
   setStatus('Player list cleared.');
 });
 
