@@ -794,10 +794,13 @@ function rentalTotals() {
   const { list: sharers, fromMatchups } = rentalSharers();
   const heads = sharers.length;
   const pledges = rental.pledges || {};
+  // What an even split would cost before any pledges. A pledge below this is
+  // not a bigger contribution, so it is ignored rather than lowering shares.
+  const baseShare = heads ? total / heads : 0;
 
   const pledgeOf = (player) => {
     const value = Number(pledges[player.id]) || 0;
-    return value > 0 ? value : 0;
+    return value > 0 && value >= baseShare - 0.005 ? value : 0;
   };
   const pledgeTotal = sharers.reduce((sum, player) => sum + pledgeOf(player), 0);
   const covered = total > 0 && pledgeTotal >= total - 0.005;
@@ -826,6 +829,7 @@ function rentalTotals() {
     fromMatchups,
     heads,
     pledgeOf,
+    baseShare,
     pledgeTotal,
     pledgeScale,
     covered,
@@ -861,6 +865,7 @@ function renderRental() {
     heads,
     perPlayer,
     pledgeOf,
+    baseShare,
     pledgeTotal,
     pledgeScale,
     covered,
@@ -953,22 +958,26 @@ function renderRental() {
         ${sharers
           .map((player) => {
             const paid = !!rental.paid[player.id];
-            const pledge = pledgeOf(player);
+            const pledge = Number(rental.pledges[player.id]) || 0;
+            const applied = pledgeOf(player);
+            const belowShare = pledge > 0 && applied === 0;
             const due = dues.get(player.id) || 0;
             const editing = pledgeEdit.has(player.id);
             // A pledge larger than the remaining cost is scaled down so the
             // money collected can never pass the rental total.
-            const counted = pledge && pledgeScale < 1 ? ` · counts ${money(due)}` : '';
+            const counted = applied && pledgeScale < 1 ? ` · counts ${money(due)}` : '';
             const settled = due <= 0.005 && pledgeTotal > 0;
-            const state = settled
-              ? 'Settled — covered by pledges'
-              : paid
-                ? pledge
-                  ? `Paid · pledged ${money(pledge)}${counted}`
-                  : 'Paid'
-                : pledge
-                  ? `Pledged ${money(pledge)}${counted} — tap to mark paid`
-                  : 'Tap to mark paid';
+            const state = belowShare
+              ? `Pledge ${money(pledge)} is below the ${money(baseShare)} share — raise or clear it`
+              : settled
+                ? 'Settled — covered by pledges'
+                : paid
+                  ? applied
+                    ? `Paid · pledged ${money(applied)}${counted}`
+                    : 'Paid'
+                  : applied
+                    ? `Pledged ${money(applied)}${counted} — tap to mark paid`
+                    : 'Tap to mark paid';
             return `
           <li class="pay-item${paid && !settled ? ' is-paid' : ''}${pledge ? ' has-pledge' : ''}${settled ? ' is-settled' : ''}">
             <div class="pay-row">
@@ -994,11 +1003,11 @@ function renderRental() {
                 class="pledge-input"
                 type="number"
                 inputmode="decimal"
-                min="0"
+                min="${baseShare.toFixed(2)}"
                 step="1"
                 data-pledge-input="${player.id}"
                 value="${pledge ? pledge : ''}"
-                placeholder="${due.toFixed(2)}"
+                placeholder="${baseShare.toFixed(2)}"
                 aria-label="Pledge amount for ${escapeHtml(player.name)}"
               />
               <button class="mini-btn" type="button" data-pledge-save="${player.id}">Set</button>
@@ -1010,6 +1019,7 @@ function renderRental() {
           })
           .join('')}
       </ul>
+      <p class="hint rental-hint">Pledges must be at least ${money(baseShare)} — the equal share before pledges.</p>
     </div>`
     : '';
 
@@ -1263,10 +1273,19 @@ els.rentalForm.addEventListener('submit', (event) => {
 
 function setPledge(id, raw) {
   const value = parseFloat(raw);
+  const { baseShare, heads } = rentalTotals();
+  // A pledge only counts when it is bigger than the equal share.
+  if (Number.isFinite(value) && value > 0 && value < baseShare - 0.005) {
+    setRentalStatus(
+      `Pledges must be at least ${money(baseShare)} — the equal share for ${heads} player${heads === 1 ? '' : 's'}.`,
+    );
+    return;
+  }
   if (!Number.isFinite(value) || value <= 0) delete rental.pledges[id];
   else rental.pledges[id] = Math.round(value * 100) / 100;
   pledgeEdit.delete(id);
   saveRental();
+  setRentalStatus('');
   renderRental();
 }
 
