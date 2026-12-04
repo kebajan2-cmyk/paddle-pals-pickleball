@@ -40,6 +40,8 @@ h3 {
 }
 
 .app {
+  position: relative;
+  isolation: isolate;
   max-width: 620px;
   margin: 0 auto;
   min-height: 100vh;
@@ -48,6 +50,37 @@ h3 {
   flex-direction: column;
   background: var(--bg);
   box-shadow: 0 0 40px -30px rgba(21, 37, 29, 0.7);
+}
+
+/* Paddles artwork as a soft, fixed backdrop behind the panels. */
+.app::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  max-width: 620px;
+  transform: translateX(-50%);
+  z-index: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+      180deg,
+      rgba(244, 246, 242, 0.2) 0%,
+      rgba(244, 246, 242, 0.35) 50%,
+      rgba(244, 246, 242, 0.7) 100%
+    ),
+    url("./images/paddles.jpg");
+  background-size: cover, cover;
+  background-position: center top, center 15%;
+  background-repeat: no-repeat, no-repeat;
+  filter: blur(0.5px) saturate(0.95);
+  opacity: 0.3;
+}
+
+.app-main {
+  position: relative;
+  z-index: 1;
 }
 
 /* ---------- Header ---------- */
@@ -199,7 +232,9 @@ h1 {
 }
 
 .card {
-  background: var(--panel);
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -405,7 +440,9 @@ textarea {
   gap: 11px;
   padding: 9px 10px;
   border-radius: 14px;
-  background: var(--panel);
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   box-shadow: 0 1px 2px rgba(21, 37, 29, 0.04);
 }
@@ -509,7 +546,9 @@ textarea {
   margin: 4px 0 12px;
   padding: 14px;
   border-radius: var(--radius);
-  background: #fff;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid #cfe6d6;
   box-shadow: var(--shadow);
 }
@@ -651,7 +690,9 @@ textarea {
   border: 1px dashed #d7ded7;
   border-radius: var(--radius);
   color: var(--muted);
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .empty-state .empty-ball {
@@ -686,7 +727,9 @@ textarea {
 }
 
 .round {
-  background: var(--panel);
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -775,7 +818,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.85);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px;

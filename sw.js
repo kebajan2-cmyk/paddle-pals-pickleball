@@ -1,6 +1,6 @@
 // Offline-first app shell. Static files come from cache instantly (and refresh
 // in the background); page navigations try the network first so new builds load.
-const CACHE = 'paddle-pals-shell-v5';
+const CACHE = 'paddle-pals-shell-v6';
 const SHELL = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const SHELL = [
   './app.js',
   './randomizer.js',
   './manifest.webmanifest',
+  './images/paddles.jpg',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
