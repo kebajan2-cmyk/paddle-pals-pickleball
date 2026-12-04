@@ -657,8 +657,14 @@ function saveRental() {
   }
 }
 
+const PESO = new Intl.NumberFormat('en-PH', {
+  style: 'currency',
+  currency: 'PHP',
+  currencyDisplay: 'narrowSymbol',
+});
+
 function money(amount) {
-  return `$${amount.toFixed(2)}`;
+  return PESO.format(amount);
 }
 
 /**
