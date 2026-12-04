@@ -2,6 +2,7 @@ import { generateRounds, matchGap, teamTotal } from './randomizer.js';
 
 const STORAGE_KEY = 'pickleball-randomizer-players-v1';
 const RENTAL_KEY = 'pickleball-rentals-v1';
+const MATCHUP_KEY = 'pickleball-last-matchups-v1';
 const TIP_KEY = 'pickleball-ios-tip';
 const SKILLS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 const GENDER_LABEL = { M: 'Man', F: 'Woman', X: 'Other' };
@@ -494,6 +495,96 @@ function renderResults(run, options) {
     ${matchTable}
     ${roundsMarkup}
   `;
+  saveLastRun();
+}
+
+/* ---------- keeping the last batch across reloads ---------- */
+
+function saveLastRun() {
+  try {
+    if (!lastRun || !lastOptions) {
+      localStorage.removeItem(MATCHUP_KEY);
+      return;
+    }
+    localStorage.setItem(
+      MATCHUP_KEY,
+      JSON.stringify({
+        options: lastOptions,
+        run: {
+          rounds: lastRun.rounds,
+          courts: lastRun.courts,
+          courtsRequested: lastRun.courtsRequested,
+          perCourt: lastRun.perCourt,
+          repeated: lastRun.repeated,
+          history: lastRun.history,
+          baseHistory: lastRun.baseHistory || null,
+        },
+      }),
+    );
+  } catch {
+    // Storage unavailable or full — matchups just won't survive a reload.
+  }
+}
+
+/** Reload the last generated batch, so rentals still split by who was on court. */
+function restoreMatchups() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(MATCHUP_KEY) || 'null');
+  } catch {
+    return;
+  }
+  const dropSaved = () => {
+    try {
+      localStorage.removeItem(MATCHUP_KEY);
+    } catch {
+      // ignore
+    }
+  };
+  if (!saved || !saved.options || !saved.run || !Array.isArray(saved.run.rounds)) {
+    dropSaved();
+    return;
+  }
+
+  const byId = new Map(players.map((player) => [player.id, player]));
+  const rounds = [];
+  for (const round of saved.run.rounds) {
+    if (!round || !Array.isArray(round.matches)) {
+      dropSaved();
+      return;
+    }
+    const matches = [];
+    for (const match of round.matches) {
+      if (!match || !Array.isArray(match.teams) || match.teams.length !== 2) {
+        dropSaved();
+        return;
+      }
+      const teams = match.teams.map((team) =>
+        Array.isArray(team) ? team.map((player) => byId.get(player?.id)) : null,
+      );
+      // Roster changed since this batch (someone removed) — drop it.
+      if (teams.some((team) => !team || team.some((player) => !player))) {
+        dropSaved();
+        return;
+      }
+      matches.push({ ...match, teams, winner: match.winner ?? null });
+    }
+    rounds.push({
+      ...round,
+      matches,
+      sitting: Array.isArray(round.sitting)
+        ? round.sitting.map((player) => byId.get(player?.id)).filter(Boolean)
+        : [],
+    });
+  }
+
+  lastRun = { ...saved.run, rounds };
+  lastRun.doneMatches = rounds
+    .flatMap((round) => round.matches)
+    .filter((match) => match.done);
+  lastOptions = saved.options;
+  sessionHistory = lastRun.history || null;
+  renderResults(lastRun, lastOptions);
 }
 
 /* ---------- editing a generated game ---------- */
@@ -1094,6 +1185,7 @@ els.clearBtn.addEventListener('click', () => {
   lastRun = null;
   lastOptions = null;
   sessionHistory = null;
+  saveLastRun();
   renderRental();
   setStatus('Player list cleared.');
 });
@@ -1253,4 +1345,5 @@ for (const radio of document.querySelectorAll('input[name="format"]')) {
   radio.addEventListener('change', updateCourtsHint);
 }
 
+restoreMatchups();
 renderPlayers();
