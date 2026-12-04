@@ -1205,6 +1205,14 @@ textarea {
   color: #a4620f;
 }
 
+.rental-figure-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--green-dark);
+}
+
 .rental-hint {
   margin: 10px 0 0;
 }

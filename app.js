@@ -804,7 +804,11 @@ function renderRental() {
     <div class="card rental-summary">
       <div class="rental-figures">
         <div><span>Total</span><strong>${money(total)}</strong></div>
-        <div><span>Per player</span><strong>${heads ? money(perPlayer) : '—'}</strong></div>
+        <div>
+          <span>Per player</span>
+          <strong>${covered ? '—' : heads ? money(perPlayer) : '—'}</strong>
+          ${covered ? '<small class="rental-figure-note">Covered by pledges</small>' : ''}
+        </div>
         <div><span>Collected</span><strong class="ok">${money(collected)}</strong></div>
         <div><span>Still due</span><strong class="${outstanding > 0.005 ? 'due' : 'ok'}">${money(outstanding)}</strong></div>
       </div>
