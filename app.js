@@ -303,11 +303,38 @@ function playerChip(player) {
   return `<span class="player-chip" data-player-id="${player.id}">${escapeHtml(player.name)}<span class="g">${player.gender}</span><small>${formatSkill(player.skill)}</small></span>`;
 }
 
-function teamMarkup(team, index) {
+function teamMarkup(team, index, winner = null) {
+  const won = winner === index;
   return `
-    <div class="team${index === 1 ? ' team-b' : ''}">
+    <div class="team${index === 1 ? ' team-b' : ''}${won ? ' is-winner' : ''}">
       <div class="team-players">${team.map(playerChip).join('')}</div>
+      ${won ? '<span class="won-tag">Winner</span>' : ''}
       <span class="team-total">${formatSkill(teamTotal(team))}</span>
+    </div>
+  `;
+}
+
+function winnerMarkup(match, round) {
+  const picked = match.winner ?? null;
+  return `
+    <div class="winner-row">
+      <span class="winner-label">${picked === null ? 'Who won?' : `${picked === 0 ? 'Team A' : 'Team B'} won`}</span>
+      <div class="winner-btns">
+        ${[0, 1]
+          .map(
+            (team) => `
+          <button
+            class="mini-btn win${picked === team ? ' is-selected' : ''}"
+            type="button"
+            data-action="winner"
+            data-round="${round.number}"
+            data-court="${match.court}"
+            data-team="${team}"
+            aria-pressed="${picked === team}"
+          >Team ${team === 0 ? 'A' : 'B'}</button>`,
+          )
+          .join('')}
+      </div>
     </div>
   `;
 }
@@ -349,11 +376,12 @@ function courtMarkup(match, round, format) {
         <span class="badge ${cls}">${match.done ? 'Played' : label}</span>
       </div>
       <div class="teams">
-        ${teamMarkup(match.teams[0], 0)}
+        ${teamMarkup(match.teams[0], 0, match.winner ?? null)}
         <div class="vs">vs</div>
-        ${teamMarkup(match.teams[1], 1)}
+        ${teamMarkup(match.teams[1], 1, match.winner ?? null)}
       </div>
       <div class="court-foot">Team skill gap: ${formatSkill(gap)}</div>
+      ${winnerMarkup(match, round)}
       ${benchMarkup}
       <div class="court-actions">
         <button
@@ -400,6 +428,7 @@ function renderResults(run, options) {
             <td>${match.teams[0].map((p) => escapeHtml(p.name)).join(' & ')}</td>
             <td>${match.teams[1].map((p) => escapeHtml(p.name)).join(' & ')}</td>
             <td class="num"><span class="gap-dot ${cls}"></span>${formatSkill(gap)}</td>
+            <td class="num">${match.winner === 0 ? 'A' : match.winner === 1 ? 'B' : '—'}</td>
             <td class="num">${match.done ? 'Played' : '—'}</td>
           </tr>`;
       }),
@@ -412,7 +441,7 @@ function renderResults(run, options) {
       <div class="match-table-wrap">
         <table class="match-table">
           <thead>
-            <tr><th class="num">Rd</th><th>Team A</th><th>Team B</th><th class="num">Gap</th><th class="num">Status</th></tr>
+            <tr><th class="num">Rd</th><th>Team A</th><th>Team B</th><th class="num">Gap</th><th class="num">Won</th><th class="num">Status</th></tr>
           </thead>
           <tbody>${matchRows}</tbody>
         </table>
@@ -478,6 +507,8 @@ function swapPlayer(round, match, outId, inId) {
     team[index] = incoming;
     round.sitting = round.sitting.filter((p) => p.id !== incoming.id);
     round.sitting.push(outgoing);
+    // A new line-up means any previous winner pick no longer applies.
+    match.winner = null;
     return true;
   }
   return false;
@@ -552,6 +583,20 @@ els.resultsBody.addEventListener('click', (event) => {
     if (round && match && swapPlayer(round, match, target.dataset.playerId, inId)) {
       refreshResults();
     }
+    return;
+  }
+
+  // Pick (or clear) the winning team for a match.
+  const winnerButton = event.target.closest('[data-action="winner"]');
+  if (winnerButton) {
+    const { round, match } = findMatch(
+      Number(winnerButton.dataset.round),
+      Number(winnerButton.dataset.court),
+    );
+    if (!round || !match) return;
+    const team = Number(winnerButton.dataset.team);
+    match.winner = match.winner === team ? null : team;
+    refreshResults();
     return;
   }
 
