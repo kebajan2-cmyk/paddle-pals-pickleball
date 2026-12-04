@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Paddle Pals Pickleball Matchup Maker</title>
+    <title>Paddle Pals Pickleball Sessions</title>
     <meta
       name="description"
       content="Paddle Pals: fair pickleball matchups randomized by skill level and gender."
@@ -22,10 +22,19 @@
     <div class="app">
       <header class="app-header">
         <div class="brand">
-          <span class="ball" aria-hidden="true"></span>
+          <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <rect width="48" height="48" rx="12" fill="#1d7a55" />
+            <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,0.16)" />
+            <g transform="translate(24 20) rotate(-20)">
+              <rect x="-3.2" y="6" width="6.4" height="13" rx="3.2" fill="#e8cf9a" />
+              <rect x="-3.2" y="14.5" width="6.4" height="4.5" fill="#c9a86a" />
+              <ellipse cx="0" cy="0" rx="9" ry="10.5" fill="#f6efd9" stroke="#0f4d36" stroke-width="1.6" />
+            </g>
+            <circle cx="35" cy="34" r="4.2" fill="#e9c93f" />
+          </svg>
           <div>
             <h1>Paddle Pals</h1>
-            <p>Pickleball Matchup Maker</p>
+            <p>Pickleball Sessions</p>
           </div>
         </div>
         <button class="install-btn" id="install-btn" type="button" hidden>Install</button>
