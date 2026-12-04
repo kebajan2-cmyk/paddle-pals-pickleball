@@ -721,7 +721,11 @@ function rentalTotals() {
 
   const dues = new Map(sharers.map((player) => [player.id, dueOf(player)]));
 
-  const paidPlayers = sharers.filter((player) => rental.paid[player.id]);
+  // Progress only tracks players who actually owe something; anyone whose
+  // share is fully covered by pledges is settled from the start.
+  const owing = sharers.filter((player) => (dues.get(player.id) || 0) > 0.005);
+  const paidPlayers = owing.filter((player) => rental.paid[player.id]);
+  const dueCount = owing.length;
   const paidCount = paidPlayers.length;
   const collected = paidPlayers.reduce((sum, player) => sum + (dues.get(player.id) || 0), 0);
 
@@ -737,6 +741,7 @@ function rentalTotals() {
     perPlayer,
     sharersLeft: sharersLeft.length,
     dues,
+    dueCount,
     paidCount,
     collected,
     outstanding: Math.max(0, total - collected),
@@ -770,12 +775,17 @@ function renderRental() {
     covered,
     sharersLeft,
     dues,
+    dueCount,
     paidCount,
     collected,
     outstanding,
   } = rentalTotals();
   const items = rental.items;
-  const meter = heads ? Math.round((paidCount / heads) * 100) : 0;
+  const meter = dueCount
+    ? Math.round((paidCount / dueCount) * 100)
+    : heads && pledgeTotal > 0
+      ? 100
+      : 0;
   const splitNote = !heads
     ? 'Add players on the Players tab to split the cost.'
     : !items.length
@@ -828,7 +838,13 @@ function renderRental() {
     <div class="card">
       <div class="rental-head">
         <span class="field-label rental-head-label">Who has paid</span>
-        <span class="rental-progress">${paidCount}/${heads} paid</span>
+        <span class="rental-progress">${
+          dueCount
+            ? `${paidCount}/${dueCount} paid`
+            : heads && pledgeTotal > 0
+              ? 'All settled'
+              : 'Nothing to pay'
+        }</span>
       </div>
       <div class="rental-meter" role="presentation"><span style="width:${meter}%"></span></div>
       <p class="hint rental-hint">${
@@ -848,19 +864,22 @@ function renderRental() {
             // A pledge larger than the remaining cost is scaled down so the
             // money collected can never pass the rental total.
             const counted = pledge && pledgeScale < 1 ? ` · counts ${money(due)}` : '';
-            const state = paid
-              ? pledge
-                ? `Paid · pledged ${money(pledge)}${counted}`
-                : 'Paid'
-              : pledge
-                ? `Pledged ${money(pledge)}${counted} — tap to mark paid`
-                : 'Tap to mark paid';
+            const settled = due <= 0.005 && pledgeTotal > 0;
+            const state = settled
+              ? 'Settled — covered by pledges'
+              : paid
+                ? pledge
+                  ? `Paid · pledged ${money(pledge)}${counted}`
+                  : 'Paid'
+                : pledge
+                  ? `Pledged ${money(pledge)}${counted} — tap to mark paid`
+                  : 'Tap to mark paid';
             return `
-          <li class="pay-item${paid ? ' is-paid' : ''}${pledge ? ' has-pledge' : ''}">
+          <li class="pay-item${paid && !settled ? ' is-paid' : ''}${pledge ? ' has-pledge' : ''}${settled ? ' is-settled' : ''}">
             <div class="pay-row">
-              <button class="pay-btn" type="button" data-pay="${player.id}" aria-pressed="${paid}">
+              <button class="pay-btn" type="button" data-pay="${player.id}" aria-pressed="${paid && !settled}"${settled ? ' disabled' : ''}>
                 <span class="pay-top">
-                  <span class="pay-check" aria-hidden="true">${paid ? '✓' : ''}</span>
+                  <span class="pay-check" aria-hidden="true">${settled ? '–' : paid ? '✓' : ''}</span>
                   <span class="pay-name">${escapeHtml(player.name)}</span>
                   <span class="pay-share">${money(due)}</span>
                 </span>

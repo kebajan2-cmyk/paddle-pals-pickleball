@@ -1434,6 +1434,32 @@ textarea {
   font-weight: 700;
 }
 
+.pay-item.is-settled .pay-btn {
+  background: #f7f9f7;
+  border-color: #e6ebe7;
+  cursor: default;
+}
+
+.pay-item.is-settled .pay-check {
+  border-style: dashed;
+  border-color: #c6d1c9;
+  background: #eef2ee;
+  color: var(--muted);
+}
+
+.pay-item.is-settled .pay-name {
+  color: #55645c;
+}
+
+.pay-item.is-settled .pay-share {
+  color: #8a9a90;
+}
+
+.pay-item.is-settled .pay-state {
+  color: #6f8077;
+  font-weight: 600;
+}
+
 /* ---------- Tab bar ---------- */
 
 .tabbar {
