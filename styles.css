@@ -910,6 +910,81 @@ textarea {
   color: #4d4f3e;
 }
 
+/* ---------- One-line match table ---------- */
+
+.match-table-card {
+  padding: 12px 14px 8px;
+}
+
+.match-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.match-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.match-table th {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.match-table td {
+  padding: 8px;
+  border-bottom: 1px solid #eef2ee;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.match-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.match-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-table th.num {
+  text-align: right;
+}
+
+.match-table tbody tr.is-done td {
+  color: #8a9a90;
+  font-weight: 500;
+}
+
+.gap-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #b9c5bd;
+}
+
+.gap-dot.even {
+  background: #2f9e6b;
+}
+
+.gap-dot.close {
+  background: #dda92b;
+}
+
+.gap-dot.lopsided {
+  background: #c4574a;
+}
+
 .quick-add {
   margin-top: 12px;
 }

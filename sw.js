@@ -1,5 +1,5 @@
 // Offline-first app shell. Network-first so fresh builds load, cache fallback offline.
-const CACHE = 'paddle-pals-shell-v3';
+const CACHE = 'paddle-pals-shell-v4';
 const SHELL = [
   './',
   './index.html',

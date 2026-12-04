@@ -385,6 +385,37 @@ function renderResults(run, options) {
   );
   const summary = `${players.length} players · ${options.format === 'singles' ? 'Singles' : 'Doubles'} · ${run.courts} court${run.courts === 1 ? '' : 's'} · ${rounds.length} round${rounds.length === 1 ? '' : 's'}${doneMatches ? ` · ${doneMatches}/${totalMatches} played` : ''}`;
 
+  const matchRows = rounds
+    .flatMap((round) =>
+      round.matches.map((match) => {
+        const gap = matchGap(match.teams);
+        const [cls] = qualityClass(gap);
+        return `
+          <tr class="${match.done ? 'is-done' : ''}">
+            <td class="num">${round.number}</td>
+            <td>${match.teams[0].map((p) => escapeHtml(p.name)).join(' & ')}</td>
+            <td>${match.teams[1].map((p) => escapeHtml(p.name)).join(' & ')}</td>
+            <td class="num"><span class="gap-dot ${cls}"></span>${formatSkill(gap)}</td>
+            <td class="num">${match.done ? 'Played' : '—'}</td>
+          </tr>`;
+      }),
+    )
+    .join('');
+
+  const matchTable = `
+    <div class="card match-table-card">
+      <span class="field-label">All matches</span>
+      <div class="match-table-wrap">
+        <table class="match-table">
+          <thead>
+            <tr><th class="num">Rd</th><th>Team A</th><th>Team B</th><th class="num">Gap</th><th class="num">Status</th></tr>
+          </thead>
+          <tbody>${matchRows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
   const roundsMarkup = rounds
     .map((round) => {
       const playing = round.matches.length * (options.format === 'singles' ? 2 : 4);
@@ -413,6 +444,7 @@ function renderResults(run, options) {
   els.resultsBody.innerHTML = `
     <p class="run-summary">${summary}</p>
     ${notes.map((note) => `<p class="note">${escapeHtml(note)}</p>`).join('')}
+    ${matchTable}
     ${roundsMarkup}
   `;
 }
