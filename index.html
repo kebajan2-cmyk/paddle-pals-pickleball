@@ -140,18 +140,32 @@
               </select>
             </label>
 
-            <label class="field">
-              <span>Rounds</span>
-              <input
-                id="rounds-count"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                max="10"
-                step="1"
-                value="3"
-              />
-            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>Courts</span>
+                <input
+                  id="courts-count"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="6"
+                  step="1"
+                  value="1"
+                />
+              </label>
+              <label class="field">
+                <span>Rounds</span>
+                <input
+                  id="rounds-count"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="10"
+                  step="1"
+                  value="3"
+                />
+              </label>
+            </div>
 
             <p class="hint" id="setup-hint">One court at a time.</p>
             <p class="error" id="setup-error" hidden></p>
@@ -172,6 +186,18 @@
             <span class="field-label">Add a rental</span>
             <div class="field-row">
               <label class="field">
+                <span>Courts</span>
+                <input
+                  id="rental-courts"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="12"
+                  step="1"
+                  value="1"
+                />
+              </label>
+              <label class="field">
                 <span>Hours</span>
                 <input
                   id="rental-hours"
@@ -182,18 +208,18 @@
                   value="2"
                 />
               </label>
-              <label class="field">
-                <span>Price per hour (₱)</span>
-                <input
-                  id="rental-rate"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  step="1"
-                  value="20"
-                />
-              </label>
             </div>
+            <label class="field">
+              <span>Price per hour, per court (₱)</span>
+              <input
+                id="rental-rate"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="1"
+                value="20"
+              />
+            </label>
             <label class="field">
               <span>Label (optional)</span>
               <input id="rental-name" type="text" maxlength="30" placeholder="Court 1, Tuesday" />

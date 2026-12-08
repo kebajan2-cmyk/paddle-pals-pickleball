@@ -22,6 +22,7 @@ const els = {
   status: document.getElementById('players-status'),
   genderRule: document.getElementById('gender-rule'),
   rounds: document.getElementById('rounds-count'),
+  courts: document.getElementById('courts-count'),
   hint: document.getElementById('setup-hint'),
   error: document.getElementById('setup-error'),
   generateBtn: document.getElementById('generate-btn'),
@@ -45,6 +46,7 @@ const els = {
   offlineNote: document.getElementById('offline-note'),
   rentalForm: document.getElementById('rental-form'),
   rentalHours: document.getElementById('rental-hours'),
+  rentalCourts: document.getElementById('rental-courts'),
   rentalRate: document.getElementById('rental-rate'),
   rentalName: document.getElementById('rental-name'),
   rentalBody: document.getElementById('rental-body'),
@@ -205,12 +207,19 @@ function updateCourtsHint() {
   const format = document.querySelector('input[name="format"]:checked').value;
   const perCourt = format === 'singles' ? 2 : 4;
   const noun = format === 'singles' ? 'Singles' : 'Doubles';
+  const courts = clamp(parseInt(els.courts.value, 10) || 1, 1, 6);
+  const needed = courts * perCourt;
+  const courtLabel = `${courts} court${courts === 1 ? '' : 's'}`;
 
   if (players.length < perCourt) {
     els.hint.textContent = `${noun} needs ${perCourt} players per court — add ${perCourt - players.length} more.`;
     return;
   }
-  els.hint.textContent = `${noun} uses ${perCourt} players on the one court. Extra players rest and rotate in each round.`;
+  if (players.length < needed) {
+    els.hint.textContent = `${noun} on ${courtLabel} needs ${needed} players — add ${needed - players.length} more, or pick fewer courts.`;
+    return;
+  }
+  els.hint.textContent = `${noun} uses ${perCourt} players on each of ${courtLabel} (${needed} playing). Extra players rest and rotate in each round.`;
 }
 
 /* ---------- adding players ---------- */
@@ -276,7 +285,7 @@ function readOptions() {
   return {
     format,
     genderRule: els.genderRule.value,
-    courts: 1,
+    courts: clamp(parseInt(els.courts.value, 10) || 1, 1, 6),
     rounds: clamp(parseInt(els.rounds.value, 10) || 1, 1, 10),
   };
 }
@@ -730,6 +739,7 @@ function loadRental() {
           .map((item) => ({
             id: typeof item.id === 'string' ? item.id : newRentalId(),
             label: typeof item.label === 'string' ? item.label.slice(0, 30) : '',
+            courts: clamp(Number(item.courts) || 1, 1, 12),
             hours: clamp(Number(item.hours), 0, 24),
             rate: Math.max(0, Number(item.rate)),
           }))
@@ -785,12 +795,20 @@ function rentalSharers() {
   return list.length ? { list, fromMatchups: true } : { list: players, fromMatchups: false };
 }
 
+function rentalTotal(items) {
+  return items.reduce((sum, item) => sum + item.hours * item.rate * (item.courts || 1), 0);
+}
+
+function rentalAmount(item) {
+  return item.hours * item.rate * (item.courts || 1);
+}
+
 /**
  * Pledges come off the total first; whatever is left is split evenly between
  * the players who did not pledge a bigger amount.
  */
 function rentalTotals() {
-  const total = rental.items.reduce((sum, item) => sum + item.hours * item.rate, 0);
+  const total = rentalTotal(rental.items);
   const { list: sharers, fromMatchups } = rentalSharers();
   const heads = sharers.length;
   const pledges = rental.pledges || {};
@@ -922,9 +940,11 @@ function renderRental() {
           <li class="rental-item">
             <div class="rental-item-main">
               <span class="rental-item-name">${escapeHtml(item.label || 'Court rental')}</span>
-              <span class="rental-item-meta">${formatHours(item.hours)} h × ${money(item.rate)}/h</span>
+              <span class="rental-item-meta">${
+                (item.courts || 1) > 1 ? `${item.courts} courts × ` : ''
+              }${formatHours(item.hours)} h × ${money(item.rate)}/h</span>
             </div>
-            <span class="rental-item-amount">${money(item.hours * item.rate)}</span>
+            <span class="rental-item-amount">${money(rentalAmount(item))}</span>
             <button class="rental-remove" type="button" data-rental-remove="${item.id}" aria-label="Remove ${escapeHtml(item.label || 'rental')}">&times;</button>
           </li>`,
           )
@@ -1027,10 +1047,11 @@ function renderRental() {
   els.rentalClear.hidden = !items.length && !paidCount;
 }
 
-function addRental(label, hours, rate) {
+function addRental(label, hours, rate, courts = 1) {
   rental.items.push({
     id: newRentalId(),
     label: String(label || '').trim().slice(0, 30),
+    courts: clamp(Math.round(courts), 1, 12),
     hours: clamp(hours, 0.5, 24),
     rate: Math.max(0, rate),
   });
@@ -1254,6 +1275,7 @@ for (const tab of els.tabs) {
 els.rentalForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const hours = parseFloat(els.rentalHours.value);
+  const courts = parseFloat(els.rentalCourts.value);
   const rate = parseFloat(els.rentalRate.value);
   if (!Number.isFinite(hours) || hours <= 0) {
     els.rentalHours.focus();
@@ -1266,9 +1288,11 @@ els.rentalForm.addEventListener('submit', (event) => {
     return;
   }
   const label = els.rentalName.value.trim() || `Court ${rental.items.length + 1}`;
-  addRental(label, hours, rate);
+  addRental(label, hours, rate, Number.isFinite(courts) && courts > 0 ? courts : 1);
   els.rentalName.value = '';
-  setRentalStatus(`Added ${label}: ${formatHours(hours)} h at ${money(rate)}/h.`);
+  setRentalStatus(
+    `Added ${label}: ${formatHours(hours)} h on ${clamp(Math.round(Number.isFinite(courts) && courts > 0 ? courts : 1), 1, 12)} court${courts > 1 ? 's' : ''} at ${money(rate)}/h each.`,
+  );
 });
 
 function setPledge(id, raw) {
@@ -1363,6 +1387,8 @@ els.rentalClear.addEventListener('click', () => {
 for (const radio of document.querySelectorAll('input[name="format"]')) {
   radio.addEventListener('change', updateCourtsHint);
 }
+
+els.courts.addEventListener('input', updateCourtsHint);
 
 restoreMatchups();
 renderPlayers();
