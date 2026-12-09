@@ -939,10 +939,7 @@ function renderRental() {
             (item) => {
               const courts = Math.max(1, parseInt(item.courts, 10) || 1);
               const perCourt = rentalAmount(item) / courts;
-              const courtSplit = Array.from(
-                { length: courts },
-                (_, i) => `<span>Court ${i + 1} ${money(perCourt)}</span>`,
-              ).join('');
+              const courtSplit = `Each court: ${formatHours(item.hours)} h for ${money(perCourt)}`;
               return `
           <li class="rental-item">
             <div class="rental-item-main">
