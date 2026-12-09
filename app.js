@@ -936,17 +936,26 @@ function renderRental() {
       <ul class="rental-list">
         ${items
           .map(
-            (item) => `
+            (item) => {
+              const courts = Math.max(1, parseInt(item.courts, 10) || 1);
+              const perCourt = rentalAmount(item) / courts;
+              const courtSplit = Array.from(
+                { length: courts },
+                (_, i) => `<span>Court ${i + 1} ${money(perCourt)}</span>`,
+              ).join('');
+              return `
           <li class="rental-item">
             <div class="rental-item-main">
               <span class="rental-item-name">${escapeHtml(item.label || 'Court rental')}</span>
               <span class="rental-item-meta">${
-                (item.courts || 1) > 1 ? `${item.courts} courts × ` : ''
+                courts > 1 ? `${courts} courts × ` : ''
               }${formatHours(item.hours)} h × ${money(item.rate)}/h</span>
+              ${courts > 1 ? `<span class="rental-item-split">${courtSplit}</span>` : ''}
             </div>
             <span class="rental-item-amount">${money(rentalAmount(item))}</span>
             <button class="rental-remove" type="button" data-rental-remove="${item.id}" aria-label="Remove ${escapeHtml(item.label || 'rental')}">&times;</button>
-          </li>`,
+          </li>`;
+            },
           )
           .join('')}
       </ul>
