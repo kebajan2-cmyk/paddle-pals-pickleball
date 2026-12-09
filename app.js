@@ -417,6 +417,13 @@ function courtMarkup(match, round, format) {
           data-round="${round.number}"
           data-court="${match.court}"
         >${match.done ? 'Undo' : 'Mark done'}</button>
+        <button
+          class="mini-btn to-all"
+          type="button"
+          data-action="to-all"
+          data-round="${round.number}"
+          data-court="${match.court}"
+        >Go back to All Matches</button>
       </div>
     </div>
   `;
@@ -689,6 +696,19 @@ function focusMatchCard(roundNumber, courtNumber) {
   window.setTimeout(() => card.classList.remove('is-focused'), 1800);
 }
 
+/** Scroll to the All matches row for this match card and flash it. */
+function focusMatchRow(roundNumber, courtNumber) {
+  const row = els.resultsBody.querySelector(
+    `.match-table tbody tr[data-round="${roundNumber}"][data-court="${courtNumber}"]`,
+  );
+  if (!row) return;
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.remove('is-focused');
+  void row.offsetWidth;
+  row.classList.add('is-focused');
+  window.setTimeout(() => row.classList.remove('is-focused'), 1800);
+}
+
 function toggleMatchDone(match) {
   if (!lastRun) return;
   lastRun.doneMatches = lastRun.doneMatches || [];
@@ -705,6 +725,13 @@ function toggleMatchDone(match) {
 
 els.resultsBody.addEventListener('click', (event) => {
   if (!lastRun) return;
+
+  // Jump from a match card back to its row in All matches.
+  const toAllButton = event.target.closest('[data-action="to-all"]');
+  if (toAllButton) {
+    focusMatchRow(toAllButton.dataset.round, toAllButton.dataset.court);
+    return;
+  }
 
   // Double tap a row in All matches to jump to that match card.
   const tableRow = event.target.closest('.match-table tbody tr[data-round]');

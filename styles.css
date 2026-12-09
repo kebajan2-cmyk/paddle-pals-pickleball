@@ -1124,6 +1124,32 @@ textarea {
   touch-action: manipulation;
 }
 
+.match-table tbody tr.is-focused td {
+  animation: row-focus 1.8s ease-out 1;
+}
+
+@keyframes row-focus {
+  0%,
+  45% {
+    background-color: #d7f0e3;
+    box-shadow: inset 0 0 0 2px #2f9e6b;
+  }
+  100% {
+    box-shadow: inset 0 0 0 0 rgba(47, 158, 107, 0);
+  }
+}
+
+.court-actions {
+  flex-wrap: wrap;
+}
+
+.mini-btn.to-all {
+  flex: 1 0 100%;
+  min-height: 38px;
+  font-size: 0.74rem;
+  padding: 8px 6px;
+}
+
 .court.is-focused {
   border-color: #1f5c3f;
   animation: court-focus 1.8s ease-out 1;
