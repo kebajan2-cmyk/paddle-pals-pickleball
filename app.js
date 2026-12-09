@@ -449,6 +449,7 @@ function renderResults(run, options) {
         return `
           <tr class="${match.done ? 'is-done' : ''}">
             <td class="num">${round.number}</td>
+            <td class="num">${match.court}</td>
             <td>${match.teams[0].map((p) => escapeHtml(p.name)).join(' & ')}</td>
             <td>${match.teams[1].map((p) => escapeHtml(p.name)).join(' & ')}</td>
             <td class="num"><span class="gap-dot ${cls}"></span>${formatSkill(gap)}</td>
@@ -465,7 +466,7 @@ function renderResults(run, options) {
       <div class="match-table-wrap">
         <table class="match-table">
           <thead>
-            <tr><th class="num">Rd</th><th>Team A</th><th>Team B</th><th class="num">Gap</th><th class="num">Won</th><th class="num">Status</th></tr>
+            <tr><th class="num">Rd</th><th class="num">Court</th><th>Team A</th><th>Team B</th><th class="num">Gap</th><th class="num">Won</th><th class="num">Status</th></tr>
           </thead>
           <tbody>${matchRows}</tbody>
         </table>
