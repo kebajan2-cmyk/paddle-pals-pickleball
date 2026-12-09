@@ -449,7 +449,7 @@ function renderResults(run, options) {
         const gap = matchGap(match.teams);
         const [cls] = qualityClass(gap);
         return `
-          <tr class="${match.done ? 'is-done' : ''}">
+          <tr class="${match.done ? 'is-done' : ''}" data-round="${round.number}" data-court="${match.court}">
             <td class="num">${round.number}</td>
             <td class="num">${match.court}</td>
             <td>${match.teams[0].map((p) => escapeHtml(p.name)).join(' & ')}</td>
@@ -674,6 +674,21 @@ function updateOpenMatchups(newPlayer) {
   return result;
 }
 
+let lastRowTap = { row: null, time: 0 };
+
+/** Scroll to the match card for this row and flash it, so the player can find it. */
+function focusMatchCard(roundNumber, courtNumber) {
+  const card = els.resultsBody.querySelector(
+    `.court[data-round="${roundNumber}"][data-court="${courtNumber}"]`,
+  );
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.remove('is-focused');
+  void card.offsetWidth;
+  card.classList.add('is-focused');
+  window.setTimeout(() => card.classList.remove('is-focused'), 1800);
+}
+
 function toggleMatchDone(match) {
   if (!lastRun) return;
   lastRun.doneMatches = lastRun.doneMatches || [];
@@ -690,6 +705,19 @@ function toggleMatchDone(match) {
 
 els.resultsBody.addEventListener('click', (event) => {
   if (!lastRun) return;
+
+  // Double tap a row in All matches to jump to that match card.
+  const tableRow = event.target.closest('.match-table tbody tr[data-round]');
+  if (tableRow && !event.target.closest('button')) {
+    const now = Date.now();
+    if (lastRowTap.row === tableRow && now - lastRowTap.time < 450) {
+      lastRowTap = { row: null, time: 0 };
+      focusMatchCard(tableRow.dataset.round, tableRow.dataset.court);
+    } else {
+      lastRowTap = { row: tableRow, time: now };
+    }
+    return;
+  }
 
   // Pick the resting player who should come on.
   const benchChip = event.target.closest('[data-action="bench"]');

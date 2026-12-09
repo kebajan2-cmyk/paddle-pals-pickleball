@@ -1119,6 +1119,28 @@ textarea {
   white-space: nowrap;
 }
 
+.match-table tbody tr[data-round] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.court.is-focused {
+  border-color: #1f5c3f;
+  animation: court-focus 1.8s ease-out 1;
+}
+
+@keyframes court-focus {
+  0%,
+  45% {
+    box-shadow:
+      0 0 0 3px #2f9e6b,
+      0 0 22px rgba(47, 158, 107, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(47, 158, 107, 0);
+  }
+}
+
 .match-table .mini-btn.table-done.is-played {
   color: #6d2323;
   background: #fbe3e3;
