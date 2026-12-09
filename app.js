@@ -1,4 +1,4 @@
-import { generateRounds, matchGap, teamTotal } from './randomizer.js';
+import { generateRounds, matchGap, rebuildOpenRounds, teamTotal } from './randomizer.js';
 
 const STORAGE_KEY = 'pickleball-randomizer-players-v1';
 const RENTAL_KEY = 'pickleball-rentals-v1';
@@ -239,12 +239,14 @@ function normaliseSkill(value, fallback = 3) {
 }
 
 function addPlayer(name, skill, gender) {
-  players.push({
+  const player = {
     id: newId(),
     name: String(name).trim().slice(0, 40),
     skill: normaliseSkill(skill),
     gender: normaliseGender(gender) || 'X',
-  });
+  };
+  players.push(player);
+  return player;
 }
 
 function parseBulk(text) {
@@ -650,6 +652,25 @@ function syncSessionHistory() {
     playedLast = played.map((player) => player.id);
   }
   sessionHistory = { gamesPlayed, playedLast };
+}
+
+/**
+ * After a player is added from the Matchups tab, put them into every round
+ * that still has unplayed matches. Played matches and their players stay put;
+ * if the new player does not fit on a court, they go to that round's bench.
+ */
+function updateOpenMatchups(newPlayer) {
+  if (!lastRun || !lastOptions) return null;
+  // Count only the matches actually played, so rest order stays fair.
+  syncSessionHistory();
+  const base = sessionHistory || lastRun.history || null;
+  const result = rebuildOpenRounds(lastRun.rounds, players, lastOptions, base, newPlayer.id);
+  if (!result.updated) return null;
+
+  sessionHistory = result.history;
+  lastRun.history = result.history;
+  refreshResults();
+  return result;
 }
 
 function toggleMatchDone(match) {
@@ -1258,12 +1279,21 @@ function quickAddPlayer() {
     els.quickName.focus();
     return;
   }
-  addPlayer(name, els.quickSkill.value, els.quickGender.value);
+  const player = addPlayer(name, els.quickSkill.value, els.quickGender.value);
   savePlayers();
   renderPlayers();
   els.quickName.value = '';
   els.quickStatus.hidden = false;
-  els.quickStatus.textContent = `Added ${name}. Tap New matchups — players from the last game rest first.`;
+
+  const change = updateOpenMatchups(player);
+  if (!change) {
+    els.quickStatus.textContent = `Added ${name}. No unplayed matchups to update — tap New matchups to schedule them.`;
+  } else {
+    const parts = [];
+    if (change.playing) parts.push(`plays in ${change.playing} round${change.playing === 1 ? '' : 's'}`);
+    if (change.resting) parts.push(`waits on the bench in ${change.resting} round${change.resting === 1 ? '' : 's'}`);
+    els.quickStatus.textContent = `Added ${name}. Updated ${change.updated} unplayed round${change.updated === 1 ? '' : 's'} — ${name} ${parts.join(' and ')}.`;
+  }
   els.quickName.focus();
 }
 

@@ -264,3 +264,66 @@ export function generateRounds(
     history: { gamesPlayed: Object.fromEntries(gamesPlayed), playedLast: [...playedLast] },
   };
 }
+
+/**
+ * Rebuild only the rounds that still have unplayed matches, so a player added
+ * mid-session is scheduled in them. Played matches keep their line-ups and the
+ * players locked into them stay out of the rebuild. A player who cannot fit on
+ * a court goes to that round's bench (the sitting list).
+ */
+export function rebuildOpenRounds(
+  rounds,
+  players,
+  { format, genderRule },
+  history = null,
+  newPlayerId = null,
+) {
+  const perCourt = format === 'singles' ? 2 : 4;
+  const gamesPlayed = { ...(history?.gamesPlayed || {}) };
+  let playedLast = [...(history?.playedLast || [])];
+  let updated = 0;
+  let playing = 0;
+  let resting = 0;
+
+  for (const round of rounds) {
+    const openMatches = round.matches.filter((match) => !match.done);
+    if (!openMatches.length) continue;
+
+    const locked = new Set(
+      round.matches
+        .filter((match) => match.done)
+        .flatMap((match) => match.teams.flat().map((player) => player.id)),
+    );
+    const pool = players.filter((player) => !locked.has(player.id));
+    if (pool.length < perCourt) continue;
+
+    const run = generateRounds(pool, {
+      courts: openMatches.length,
+      rounds: 1,
+      format,
+      genderRule,
+      history: { gamesPlayed, playedLast },
+    });
+    const fresh = run.rounds[0];
+
+    openMatches.forEach((match, index) => {
+      const next = fresh.matches[index];
+      if (!next) return;
+      match.teams = next.teams;
+      match.winner = null;
+    });
+    round.sitting = fresh.sitting;
+    round.note = fresh.note || '';
+
+    const onCourt = fresh.matches.flatMap((match) => match.teams.flat());
+    for (const player of onCourt) gamesPlayed[player.id] = (gamesPlayed[player.id] || 0) + 1;
+    playedLast = onCourt.map((player) => player.id);
+    updated += 1;
+    if (newPlayerId) {
+      if (onCourt.some((player) => player.id === newPlayerId)) playing += 1;
+      else resting += 1;
+    }
+  }
+
+  return { updated, playing, resting, history: { gamesPlayed, playedLast } };
+}
