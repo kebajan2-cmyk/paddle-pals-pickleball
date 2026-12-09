@@ -1223,6 +1223,17 @@ textarea {
   margin-top: 8px;
 }
 
+.quick-add .quick-back {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 0.8rem;
+}
+
+.match-table-card.is-focused {
+  outline: none;
+  animation: court-focus 1.8s ease-out 1;
+}
+
 .note {
   margin: 0 0 10px;
   padding: 9px 12px;

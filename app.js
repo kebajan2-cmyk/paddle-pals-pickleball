@@ -36,6 +36,7 @@ const els = {
   quickSkill: document.getElementById('quick-skill'),
   quickGender: document.getElementById('quick-gender'),
   quickAddBtn: document.getElementById('quick-add-btn'),
+  quickBackBtn: document.getElementById('quick-back-btn'),
   quickStatus: document.getElementById('quick-status'),
   installBtn: document.getElementById('install-btn'),
   installCard: document.getElementById('install-card'),
@@ -694,6 +695,19 @@ function focusMatchCard(roundNumber, courtNumber) {
   card.classList.remove('is-focused');
   void card.offsetWidth;
   card.classList.add('is-focused');
+  window.setTimeout(() => card.classList.remove('is-focused'), 1800);
+}
+
+/** Scroll up to the All matches card and flash it. */
+function focusAllMatches() {
+  const card = els.resultsBody.querySelector('.match-table-card');
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  card.classList.remove('is-focused');
+  void card.offsetWidth;
+  card.classList.add('is-focused');
+  card.setAttribute('tabindex', '-1');
+  card.focus({ preventScroll: true });
   window.setTimeout(() => card.classList.remove('is-focused'), 1800);
 }
 
@@ -1365,6 +1379,7 @@ function quickAddPlayer() {
 }
 
 els.quickAddBtn.addEventListener('click', quickAddPlayer);
+els.quickBackBtn.addEventListener('click', focusAllMatches);
 
 els.quickName.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter') return;
