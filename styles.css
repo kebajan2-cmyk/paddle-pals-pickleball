@@ -960,8 +960,8 @@ textarea {
 }
 
 .court.is-done {
-  background: #f3f8f4;
-  border-color: #cfe6d6;
+  background: #fdeaea;
+  border-color: #f0c4c4;
 }
 
 .court.is-done .court-head {
