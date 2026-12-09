@@ -1109,24 +1109,20 @@ textarea {
   font-weight: 600;
 }
 
-.match-table-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.match-table-head .field-label {
-  margin: 0;
-}
-
-.mini-btn.mark-all {
+.match-table .mini-btn.table-done {
   flex: none;
-  min-height: 34px;
-  padding: 5px 12px;
-  font-size: 0.76rem;
+  min-height: 30px;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 0.7rem;
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.match-table .mini-btn.table-done.is-played {
+  color: #6d2323;
+  background: #fbe3e3;
+  border-color: #d98a8a;
 }
 
 .gap-dot {

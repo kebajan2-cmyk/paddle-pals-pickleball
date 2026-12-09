@@ -457,22 +457,19 @@ function renderResults(run, options) {
             <td class="num"><span class="gap-dot ${cls}"></span>${formatSkill(gap)}</td>
             <td class="num">${match.winner === 0 ? 'A' : match.winner === 1 ? 'B' : '—'}</td>
             <td class="num">${match.done ? 'Played' : '—'}</td>
+            <td class="num"><button class="mini-btn table-done${match.done ? ' is-played' : ' ok'}" type="button" data-action="done" data-round="${round.number}" data-court="${match.court}">${match.done ? 'Undo' : 'Mark done'}</button></td>
           </tr>`;
       }),
     )
     .join('');
 
-  const allDone = totalMatches > 0 && doneMatches === totalMatches;
   const matchTable = `
     <div class="card match-table-card">
-      <div class="match-table-head">
-        <span class="field-label">All matches</span>
-        <button class="mini-btn mark-all" type="button" data-action="done-all">${allDone ? 'Undo all' : 'Mark all done'}</button>
-      </div>
+      <span class="field-label">All matches</span>
       <div class="match-table-wrap">
         <table class="match-table">
           <thead>
-            <tr><th class="num">Rd</th><th class="num">Court</th><th>Team A</th><th>Team B</th><th class="num">Gap</th><th class="num">Won</th><th class="num">Status</th></tr>
+            <tr><th class="num">Rd</th><th class="num">Court</th><th>Team A</th><th>Team B</th><th class="num">Gap</th><th class="num">Won</th><th class="num">Status</th><th class="num">Done</th></tr>
           </thead>
           <tbody>${matchRows}</tbody>
         </table>
@@ -693,25 +690,6 @@ function toggleMatchDone(match) {
 
 els.resultsBody.addEventListener('click', (event) => {
   if (!lastRun) return;
-
-  // Mark every match done, or undo all of them when they are all done.
-  const doneAllButton = event.target.closest('[data-action="done-all"]');
-  if (doneAllButton) {
-    const allMatches = lastRun.rounds.flatMap((round) => round.matches);
-    const allDone = allMatches.length > 0 && allMatches.every((match) => match.done);
-    lastRun.doneMatches = lastRun.doneMatches || [];
-    for (const match of allMatches) {
-      match.done = !allDone;
-      if (allDone) {
-        lastRun.doneMatches = lastRun.doneMatches.filter((m) => m !== match);
-      } else if (!lastRun.doneMatches.includes(match)) {
-        lastRun.doneMatches.push(match);
-      }
-    }
-    syncSessionHistory();
-    refreshResults();
-    return;
-  }
 
   // Pick the resting player who should come on.
   const benchChip = event.target.closest('[data-action="bench"]');
