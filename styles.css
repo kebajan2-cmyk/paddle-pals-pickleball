@@ -1104,8 +1104,29 @@ textarea {
 }
 
 .match-table tbody tr.is-done td {
-  color: #8a9a90;
-  font-weight: 500;
+  background: #f2b8b8;
+  color: #6d2323;
+  font-weight: 600;
+}
+
+.match-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.match-table-head .field-label {
+  margin: 0;
+}
+
+.mini-btn.mark-all {
+  flex: none;
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
 }
 
 .gap-dot {
