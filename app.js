@@ -286,7 +286,7 @@ function readOptions() {
     format,
     genderRule: els.genderRule.value,
     courts: clamp(parseInt(els.courts.value, 10) || 1, 1, 6),
-    rounds: clamp(parseInt(els.rounds.value, 10) || 1, 1, 10),
+    rounds: clamp(parseInt(els.rounds.value, 10) || 1, 1, 30),
   };
 }
 
