@@ -474,6 +474,7 @@ function renderResults(run, options) {
   const matchTable = `
     <div class="card match-table-card">
       <span class="field-label">All matches</span>
+      <p class="hint match-table-hint">Double tap match to redirect to that match window.</p>
       <button class="mini-btn open-add" type="button" data-action="add-player">Add a player</button>
       <div class="match-table-wrap">
         <table class="match-table">

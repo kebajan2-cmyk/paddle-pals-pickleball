@@ -1229,6 +1229,11 @@ textarea {
   font-size: 0.8rem;
 }
 
+.match-table-hint {
+  margin: 2px 0 8px;
+  font-size: 0.74rem;
+}
+
 .match-table-card.is-focused {
   outline: none;
   animation: court-focus 1.8s ease-out 1;
