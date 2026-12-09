@@ -473,6 +473,7 @@ function renderResults(run, options) {
   const matchTable = `
     <div class="card match-table-card">
       <span class="field-label">All matches</span>
+      <button class="mini-btn open-add" type="button" data-action="add-player">Add a player</button>
       <div class="match-table-wrap">
         <table class="match-table">
           <thead>
@@ -725,6 +726,16 @@ function toggleMatchDone(match) {
 
 els.resultsBody.addEventListener('click', (event) => {
   if (!lastRun) return;
+
+  // Jump from All matches down to the Add a player card.
+  const addPlayerButton = event.target.closest('[data-action="add-player"]');
+  if (addPlayerButton) {
+    if (!els.resultsAdd.hidden) {
+      els.resultsAdd.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      window.setTimeout(() => els.quickName.focus({ preventScroll: true }), 450);
+    }
+    return;
+  }
 
   // Jump from a match card back to its row in All matches.
   const toAllButton = event.target.closest('[data-action="to-all"]');

@@ -1109,6 +1109,16 @@ textarea {
   font-weight: 600;
 }
 
+.mini-btn.open-add {
+  display: block;
+  width: 100%;
+  flex: none;
+  min-height: 36px;
+  margin-bottom: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
 .match-table .mini-btn.table-done {
   flex: none;
   min-height: 30px;
